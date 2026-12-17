@@ -133,6 +133,37 @@ describe('createMachine', () => {
     expect(m.step('none', 600, true).state).toEqual({ eye: 'none', body: 'none' });
   });
 
+  test('a sign held for 3 s fires only once', () => {
+    const m = createMachine();
+    const { events } = run(m, 'two', 0, 3000);
+    expect(triggers(events)).toEqual(['sharingan']);
+  });
+
+  test('a sign can fire again after it was released', () => {
+    const m = createMachine();
+    run(m, 'two', 0, 1200);
+    run(m, 'none', 1233, 1600);
+    const { events } = run(m, 'two', 1633, 2200);
+    expect(triggers(events)).toEqual(['sharingan']);
+  });
+
+  test('keeping the palm up after substitution does not cancel', () => {
+    const m = createMachine();
+    run(m, 'two', 0, 500); // eye on
+    run(m, 'fist', 1500, 2000);
+    const sub = m.step('open', 2100, true);
+    expect(triggers(sub.events)).toEqual(['substitution']);
+    const { events, last } = run(m, 'open', 2133, 4500);
+    expect(triggers(events)).toEqual([]);
+    expect(last.state.eye).toBe('sharingan');
+  });
+
+  test('holding a body sign without a plate prompts only once', () => {
+    const m = createMachine();
+    const { events } = run(m, 'one', 0, 3000, false);
+    expect(events.filter((e) => e.type === 'needPlate')).toHaveLength(1);
+  });
+
   test('hold progress is about half way at 250 ms and 0 during the cooldown', () => {
     const m = createMachine();
     const half = run(m, 'two', 0, 250);

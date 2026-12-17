@@ -19,6 +19,10 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
   let cooldownUntil = -Infinity;
   let armed = false;
   let fistLastSeen = 0;
+  // The sign that last fired can't start a new hold until it has been released (absent > graceMs),
+  // so holding a sign — or keeping the palm up after substitution — never re-triggers.
+  let blocked: FrameSign = 'none';
+  let blockedLastSeen = 0;
 
   const clearHold = () => {
     holdSign = 'none';
@@ -30,6 +34,7 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
     clearHold();
     cooldownUntil = -Infinity;
     armed = false;
+    blocked = 'none';
   }
 
   function cancelBody() {
@@ -47,6 +52,8 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
       else if (effect === 'invisible' || effect === 'clones') state = { ...state, body: effect };
       else if (effect === 'cancel') state = { eye: 'none', body: 'none' };
     }
+    blocked = effect === 'substitution' ? 'open' : holdSign;
+    blockedLastSeen = t;
     armed = false;
     clearHold();
     cooldownUntil = t + c.cooldownMs;
@@ -60,8 +67,15 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
     open: 'cancel',
   };
 
-  function step(sign: FrameSign, t: number, hasPlate: boolean): MachineOutput {
+  function step(rawSign: FrameSign, t: number, hasPlate: boolean): MachineOutput {
     const events: MachineEvent[] = [];
+    let sign = rawSign;
+    if (blocked !== 'none') {
+      if (sign === blocked) {
+        blockedLastSeen = t;
+        sign = 'none';
+      } else if (t - blockedLastSeen > c.graceMs) blocked = 'none';
+    }
     const out = (): MachineOutput => ({
       state,
       events,

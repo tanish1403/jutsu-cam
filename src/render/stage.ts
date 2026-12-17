@@ -22,8 +22,13 @@ export function createStage(canvas: HTMLCanvasElement, video: HTMLVideoElement, 
   // Colours pass through untouched everywhere (no sRGB decode/encode), so the live video,
   // snapshots of it in render targets, and overlay colours all match.
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-  const videoTex = new THREE.VideoTexture(videoEl);
-  videoTex.colorSpace = THREE.NoColorSpace;
+  // A VideoTexture only refreshes from the element it was created with, so a new camera needs a new texture.
+  const makeVideoTex = (v: HTMLVideoElement) => {
+    const t = new THREE.VideoTexture(v);
+    t.colorSpace = THREE.NoColorSpace;
+    return t;
+  };
+  let videoTex = makeVideoTex(videoEl);
 
   const composite = new THREE.ShaderMaterial({
     vertexShader: vert,
@@ -105,7 +110,9 @@ export function createStage(canvas: HTMLCanvasElement, video: HTMLVideoElement, 
     scene,
     camera,
     composite,
-    videoTex,
+    get videoTex() {
+      return videoTex;
+    },
     size,
     videoSize,
     mirrored: () => mirror,
@@ -117,9 +124,11 @@ export function createStage(canvas: HTMLCanvasElement, video: HTMLVideoElement, 
       composite.uniforms.uMirror.value = m ? 1 : 0;
     },
     setVideo(v: HTMLVideoElement) {
+      videoEl.removeEventListener('resize', resize);
       videoEl = v;
-      videoTex.image = v;
-      videoTex.needsUpdate = true;
+      videoTex.dispose();
+      videoTex = makeVideoTex(v);
+      composite.uniforms.uVideo.value = videoTex;
       v.addEventListener('resize', resize);
       resize();
     },

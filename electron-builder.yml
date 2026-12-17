@@ -7,6 +7,8 @@ files:
   - dist/**
   - electron/**
   - package.json
+  # dist/ is self-contained (three, MediaPipe and its models are bundled), so ship no node_modules.
+  - "!node_modules/**"
 win:
   target:
     - nsis

@@ -38,6 +38,8 @@ export function createSubstitution(stage: Stage, smoke: ReturnType<typeof create
 
   return {
     active: () => start >= 0,
+    /** Stops a running substitution at once (e.g. when the camera changes). */
+    cancel: reset,
     /** bbox: where the user is (from the mask); s: +1 to reappear to the right of where they stood, -1 to the left. */
     start(bbox: BBox, s: -1 | 1, tMs: number) {
       const a = stage.toScreen({ x: bbox.x, y: bbox.y });

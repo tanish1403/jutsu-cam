@@ -1,4 +1,5 @@
 import type { Pt } from '../types';
+import { createClock } from './clock';
 import { modelUrl, withGpuFallback, type Vision } from './vision';
 
 export type EyeGeom = { center: Pt; radius: number; contour: Pt[] };
@@ -54,9 +55,10 @@ export async function createFace(v: Vision) {
       numFaces: 1,
     }),
   );
+  const clock = createClock();
   return {
     detect(video: HTMLVideoElement, tMs: number): Pt[] | null {
-      return landmarker.detectForVideo(video, tMs).faceLandmarks[0] ?? null;
+      return landmarker.detectForVideo(video, clock.next(tMs)).faceLandmarks[0] ?? null;
     },
   };
 }

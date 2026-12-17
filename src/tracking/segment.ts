@@ -1,4 +1,5 @@
 import type { Vision } from './vision';
+import { createClock } from './clock';
 import { modelUrl, withGpuFallback } from './vision';
 
 export type Mask = { mask: Float32Array; w: number; h: number };
@@ -34,6 +35,7 @@ export async function createSegmenter(v: Vision, width: number) {
     }),
   );
   const canvas = document.createElement('canvas');
+  const clock = createClock();
   const ctx = canvas.getContext('2d', { willReadFrequently: false })!;
   return {
     segment(video: HTMLVideoElement, tMs: number): Mask | null {
@@ -44,7 +46,7 @@ export async function createSegmenter(v: Vision, width: number) {
         canvas.height = h;
       }
       ctx.drawImage(video, 0, 0, w, h);
-      const result = segmenter.segmentForVideo(canvas, tMs);
+      const result = segmenter.segmentForVideo(canvas, clock.next(tMs));
       const m = result.confidenceMasks?.[0];
       const out = m ? { mask: m.getAsFloat32Array().slice(), w: m.width, h: m.height } : null;
       result.close();

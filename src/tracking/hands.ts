@@ -1,5 +1,6 @@
 import type { HandLandmarkerResult } from '@mediapipe/tasks-vision';
 import type { HandInput } from '../types';
+import { createClock } from './clock';
 import { modelUrl, withGpuFallback, type Vision } from './vision';
 
 export function toHandInputs(result: HandLandmarkerResult): HandInput[] {
@@ -17,9 +18,10 @@ export async function createHands(v: Vision) {
       numHands: 2,
     }),
   );
+  const clock = createClock();
   return {
     detect(video: HTMLVideoElement, tMs: number): HandInput[] {
-      return toHandInputs(landmarker.detectForVideo(video, tMs));
+      return toHandInputs(landmarker.detectForVideo(video, clock.next(tMs)));
     },
   };
 }

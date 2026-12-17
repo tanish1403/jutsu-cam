@@ -18,6 +18,7 @@ import { createSegmenter, maskBBox, type Mask } from './tracking/segment';
 import { loadVision, type Vision } from './tracking/vision';
 import { createHud } from './ui/hud';
 import type { HandInput, MachineEvent, Pt } from './types';
+import { createSizeWatcher, singleFlight } from './util/flow';
 
 type Lazy<T> = { value: T | null; loading: boolean };
 
@@ -35,7 +36,8 @@ const face: Lazy<Awaited<ReturnType<typeof createFace>>> = { value: null, loadin
 const segmenter: Lazy<Awaited<ReturnType<typeof createSegmenter>>> = { value: null, loading: false };
 let debug = false;
 let lastVideoTime = -1;
-let lastTs = 0;
+let switching = false;
+const videoSizeWatch = createSizeWatcher();
 let prevFrame = 0;
 let fpsAvg = 0;
 let handResult: HandInput[] = [];
@@ -57,7 +59,8 @@ function createEffects(s: Stage) {
   };
 }
 
-async function boot() {
+/** Starts (or restarts) the camera. Overlapping calls (Retry spam, double taps) share one run. */
+const boot = singleFlight(async () => {
   try {
     video = await startCamera(facing);
   } catch (e) {
@@ -78,6 +81,13 @@ async function boot() {
     hands = await createHands(vision);
     hud.showToast('Ready! Hold a sign for half a second.', 2500);
   }
+});
+
+/** The camera image changed (switched camera, or rotated): the captured room no longer lines up. */
+function cameraChanged() {
+  machine.cancelBody();
+  fx?.plate.clear();
+  fx?.substitution.cancel();
 }
 
 /** Loads a model the first time it's needed, showing a toast meanwhile. */
@@ -125,8 +135,7 @@ function startSubstitution(t: number) {
   if (!stage || !fx) return;
   const { w, h } = stage.size();
   if (segmenter.value && video) {
-    lastTs += 1;
-    maskResult = segmenter.value.segment(video, lastTs);
+    maskResult = segmenter.value.segment(video, t); // each model keeps its own increasing clock
     if (maskResult) fx.maskTex.update(maskResult);
   } else ensure(segmenter, 'body tracking', (v) => createSegmenter(v, segWidth()));
   const box = maskResult && maskBBox(maskResult.mask, maskResult.w, maskResult.h);
@@ -146,13 +155,15 @@ function frame(t: number) {
   if (prevFrame) fpsAvg = fpsAvg * 0.9 + (1000 / Math.max(1, dt)) * 0.1;
   prevFrame = t;
 
-  const ts = Math.max(t, lastTs + 1); // MediaPipe needs strictly increasing timestamps
+  const ts = t; // each tracking model makes its own timestamps strictly increasing
   const newFrame = !!(video && hands && video.readyState >= 2 && video.currentTime !== lastVideoTime);
   if (newFrame) {
     lastVideoTime = video!.currentTime;
-    lastTs = ts;
     handResult = hands!.detect(video!, ts);
   }
+
+  const vsNow = stage.videoSize();
+  if (videoSizeWatch.changed(vsNow.w, vsNow.h)) cameraChanged();
 
   const sign = classifyFrame(handResult);
   const out = machine.step(sign, t, fx.plate.has());
@@ -210,11 +221,18 @@ hud.onCaptureRoom(() => {
   });
 });
 hud.onSwitchCamera(async () => {
-  if (video) stopCamera(video);
-  facing = facing === 'user' ? 'environment' : 'user';
-  machine.cancelBody();
-  fx?.plate.clear();
-  await boot();
+  if (switching) return; // ignore extra taps until this switch finishes
+  switching = true;
+  try {
+    await boot(); // let any start-up in progress finish first
+    if (video) stopCamera(video);
+    video = null;
+    facing = facing === 'user' ? 'environment' : 'user';
+    cameraChanged();
+    await boot();
+  } finally {
+    switching = false;
+  }
 });
 
 boot();
