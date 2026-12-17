@@ -72,6 +72,33 @@ export const sfx = {
     s.start(t);
     s.stop(t + 0.7);
   },
+  /** A sustained fire roar: low-passed noise with a slow flutter. */
+  roar(durationMs: number) {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    const d = durationMs / 1000;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 700;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.45, t + 0.15);
+    g.gain.setValueAtTime(0.45, t + Math.max(0.15, d - 0.4));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    const lfo = c.createOscillator();
+    const depth = c.createGain();
+    lfo.frequency.value = 7;
+    depth.gain.value = 0.12;
+    lfo.connect(depth).connect(g.gain);
+    const s = noiseSource(c);
+    s.loop = true;
+    s.connect(f).connect(g).connect(c.destination);
+    s.start(t);
+    lfo.start(t);
+    s.stop(t + d);
+    lfo.stop(t + d);
+  },
   /** Short detuned sine chord. */
   shimmer() {
     const c = audio();

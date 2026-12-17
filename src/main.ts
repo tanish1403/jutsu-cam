@@ -6,6 +6,8 @@ import { createMachine } from './gestures/machine';
 import { maxClones, segWidth } from './platform';
 import { createClones } from './render/effects/clones';
 import { createEyes } from './render/effects/eyes';
+import { createFireball } from './render/effects/fireball';
+import { mouthPoint } from './render/effects/fireballPhase';
 import { createInvisibility } from './render/effects/invisibility';
 import { createSmoke } from './render/effects/smoke';
 import { createSubstitution } from './render/effects/substitution';
@@ -56,6 +58,7 @@ function createEffects(s: Stage) {
     smoke,
     clones: createClones(s, maskTex.texture),
     substitution: createSubstitution(s, smoke),
+    fireball: createFireball(s),
   };
 }
 
@@ -88,6 +91,7 @@ function cameraChanged() {
   machine.cancelBody();
   fx?.plate.clear();
   fx?.substitution.cancel();
+  fx?.fireball.cancel();
 }
 
 /** Loads a model the first time it's needed, showing a toast meanwhile. */
@@ -137,6 +141,11 @@ function onEvent(ev: MachineEvent, t: number) {
       break;
     case 'substitution':
       startSubstitution(t);
+      break;
+    case 'fireball':
+      fx.fireball.start(t);
+      sfx.whoosh();
+      sfx.roar(3000);
       break;
     case 'cancel':
       fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.35);
@@ -188,13 +197,21 @@ function frame(t: number) {
   out.events.forEach((ev) => onEvent(ev, t));
   const { eye, body } = out.state;
 
-  // Face tracking only while an eye mode is on.
-  if (eye !== 'none') {
+  // Face tracking only while an eye mode or Fire Breath is on.
+  if (eye !== 'none' || fx.fireball.active()) {
     ensure(face, 'face tracking', createFace);
     if (face.value && newFrame) faceResult = face.value.detect(video!, ts);
   } else faceResult = null;
   const vs = stage.videoSize();
   fx.eyes.update(eye, faceResult ? eyeGeometry(faceResult, vs.w / vs.h) : null, t);
+  const mouth = faceResult && mouthPoint(faceResult);
+  let facePx = 0; // screen distance between the outer eye corners: sets the flame size
+  if (mouth && faceResult) {
+    const a = stage.toScreen(faceResult[33]);
+    const b = stage.toScreen(faceResult[263]);
+    facePx = Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  fx.fireball.update(t, dt, mouth ? stage.toScreen(mouth) : null, facePx);
 
   // Segmentation only while a body effect is on (or still fading out). Body modes pause during a substitution.
   const subActive = fx.substitution.active();

@@ -3,3 +3,5 @@ export const isAndroid = (): boolean => typeof navigator !== 'undefined' && /And
 export const maxClones = (): 2 | 4 => (isAndroid() ? 2 : 4);
 /** Width the segmentation model runs at. */
 export const segWidth = (): number => (isAndroid() ? 256 : 512);
+/** Fire Breath particle pool size. */
+export const maxFireParticles = (): number => (isAndroid() ? 200 : 400);
