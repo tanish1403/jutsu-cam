@@ -3,6 +3,7 @@ import { coverFit, normToScreen } from '../camera/coords';
 import type { Pt } from '../types';
 import vert from './shaders/fullscreen.vert.glsl?raw';
 import frag from './shaders/composite.frag.glsl?raw';
+import copyFrag from './shaders/copy.frag.glsl?raw';
 
 export type Stage = ReturnType<typeof createStage>;
 
@@ -18,8 +19,11 @@ export function createStage(canvas: HTMLCanvasElement, video: HTMLVideoElement, 
 
   let videoEl = video;
   let mirror = mirrored;
+  // Colours pass through untouched everywhere (no sRGB decode/encode), so the live video,
+  // snapshots of it in render targets, and overlay colours all match.
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const videoTex = new THREE.VideoTexture(videoEl);
-  videoTex.colorSpace = THREE.SRGBColorSpace;
+  videoTex.colorSpace = THREE.NoColorSpace;
 
   const composite = new THREE.ShaderMaterial({
     vertexShader: vert,
@@ -32,11 +36,26 @@ export function createStage(canvas: HTMLCanvasElement, video: HTMLVideoElement, 
       uFitSize: { value: new THREE.Vector2() },
       uFitOffset: { value: new THREE.Vector2() },
       uMirror: { value: mirror ? 1 : 0 },
+      uMask: { value: null as THREE.Texture | null },
+      uPlate: { value: null as THREE.Texture | null },
+      uTime: { value: 0 },
+      uInvis: { value: 0 },
     },
   });
   const compScene = new THREE.Scene();
   compScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composite));
   const compCam = new THREE.Camera();
+
+  // Full-screen copy pass, used to snapshot textures into render targets.
+  const copyMat = new THREE.ShaderMaterial({
+    vertexShader: vert,
+    fragmentShader: copyFrag,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { uSrc: { value: null as THREE.Texture | null }, uFlipY: { value: 0 } },
+  });
+  const copyScene = new THREE.Scene();
+  copyScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyMat));
 
   // Overlay: screen pixels, origin top-left, y down. Materials here must be DoubleSide (the flip reverses winding).
   const scene = new THREE.Scene();
@@ -88,6 +107,15 @@ export function createStage(canvas: HTMLCanvasElement, video: HTMLVideoElement, 
       videoTex.needsUpdate = true;
       v.addEventListener('resize', resize);
       resize();
+    },
+    /** Copies `src` into `target` so it is stored like the video texture (top row at v=1). */
+    copyTexture(src: THREE.Texture, target: THREE.WebGLRenderTarget, srcTopRowFirst = false) {
+      copyMat.uniforms.uSrc.value = src;
+      copyMat.uniforms.uFlipY.value = srcTopRowFirst ? 1 : 0;
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      renderer.render(copyScene, compCam);
+      renderer.setRenderTarget(prev);
     },
     onFrame(cb: (tMs: number) => void) {
       frameCb = cb;
