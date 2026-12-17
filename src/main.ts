@@ -11,6 +11,7 @@ import { mouthPoint } from './render/effects/fireballPhase';
 import { createInvisibility } from './render/effects/invisibility';
 import { createRavens } from './render/effects/ravens';
 import { createShadowFlame } from './render/effects/shadowFlame';
+import { createVortex } from './render/effects/vortex';
 import { createSmoke } from './render/effects/smoke';
 import { createSubstitution } from './render/effects/substitution';
 import { createMaskTexture } from './render/maskTexture';
@@ -63,6 +64,7 @@ function createEffects(s: Stage) {
     fireball: createFireball(s),
     ravens: createRavens(s, smoke),
     shadowFlame: createShadowFlame(s),
+    vortex: createVortex(s),
   };
 }
 
@@ -97,6 +99,7 @@ function cameraChanged() {
   fx?.substitution.cancel();
   fx?.fireball.cancel();
   fx?.ravens.cancel();
+  fx?.vortex.cancel();
 }
 
 /** Loads a model the first time it's needed, showing a toast meanwhile. */
@@ -152,6 +155,9 @@ function onEvent(ev: MachineEvent, t: number) {
       break;
     case 'shadowFlame':
       sfx.roar(1200);
+      break;
+    case 'vortex':
+      startAtUser(t, (box) => fx!.vortex.start(box, t));
       break;
     case 'ravens':
       startAtUser(t, (box) => {
@@ -231,7 +237,7 @@ function frame(t: number) {
   fx.fireball.update(t, dt, mouth ? stage.toScreen(mouth) : null, facePx);
 
   // Segmentation only while a body effect is on (or still fading out). Body modes pause during a one-shot.
-  const oneShotActive = fx.substitution.active() || fx.ravens.active();
+  const oneShotActive = fx.substitution.active() || fx.ravens.active() || fx.vortex.active();
   fx.invisibility.setActive(body === 'invisible' && !!segmenter.value && !oneShotActive);
   fx.clones.setActive(body === 'clones' && !!segmenter.value && !oneShotActive, maxClones());
   fx.shadowFlame.setActive(body === 'shadowFlame' && !!segmenter.value && !oneShotActive);
@@ -252,6 +258,7 @@ function frame(t: number) {
   fx.clones.update(t);
   fx.substitution.update(t);
   fx.ravens.update(t);
+  fx.vortex.update(t);
   fx.smoke.update(dt);
 
   if (debug) {

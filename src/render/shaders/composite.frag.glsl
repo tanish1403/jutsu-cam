@@ -31,6 +31,11 @@ uniform float uHide;       // 0..1: replace the user with the empty room (swap, 
 uniform float uSubShow;    // 0..1: draw the user's cut-out shifted by uSubShift
 uniform float uSubShift;   // fraction of screen width
 
+// Vortex Step
+uniform float uVortex;        // twist 0..1
+uniform vec2 uVortexCenter;   // top-down video uv
+uniform float uVortexRadius;  // in video uv (height units)
+
 // Shadow Flame
 uniform float uShadowFlame; // strength 0..1
 
@@ -116,7 +121,33 @@ void main() {
     col += vec3(0.5, 0.1, 0.7) * rim * 0.35 * uShadowFlame;
   }
 
-  if (uHide > 0.001) col = mix(col, vid(uPlate, uv).rgb, m0 * uHide);
+  if (uVortex > 0.001) {
+    // Work in a space where the vortex is round: x scaled by the video's aspect ratio.
+    float aspect = uFitSize.x / uFitSize.y;
+    vec2 d = (uv - uVortexCenter) * vec2(aspect, 1.0);
+    float r = length(d);
+    float R = uVortexRadius;
+    if (r < R) {
+      float k = 1.0 - r / R;
+      float ang = uVortex * 10.0 * k * k;
+      vec2 sd = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * d * (1.0 + 3.0 * uVortex); // swirl + pull inward
+      vec2 su = uVortexCenter + sd / vec2(aspect, 1.0);
+      float um = smoothstep(0.3, 0.7, msk(su)) * inside(su) * (1.0 - uHide);
+      vec3 inner = mix(vid(uPlate, uv).rgb, vid(uVideo, su).rgb, um);
+      col = mix(col, inner, smoothstep(R, R * 0.9, r));
+      // Light motes drifting around the centre.
+      float a = atan(d.y, d.x) + uTime * 2.5 * (0.5 + k);
+      vec2 cell = vec2(floor(a * 8.0), floor(r / R * 10.0));
+      col += vec3(0.25, 0.95, 0.82) * step(0.93, hash21(cell)) * k * uVortex * 0.8;
+    }
+    // Dark ring with a teal (#3ff2d0) rim.
+    float ring = 1.0 - smoothstep(0.0, R * 0.08, abs(r - R * 0.95));
+    col = mix(col, vec3(0.02, 0.05, 0.06), ring * 0.5 * uVortex);
+    col += vec3(0.25, 0.95, 0.82) * (1.0 - smoothstep(0.0, R * 0.025, abs(r - R * 0.95))) * 0.7 * uVortex;
+  }
+
+  // Hiding uses a wider mask than m0 so no fringe of the user is left at the soft mask edge.
+  if (uHide > 0.001) col = mix(col, vid(uPlate, uv).rgb, smoothstep(0.05, 0.35, raw) * uHide);
   if (uSubShow > 0.001) {
     vec2 cu = screenToUv(px - vec2(uSubShift * uScreen.x, 0.0));
     float cm = smoothstep(0.3, 0.7, msk(cu)) * inside(cu);
