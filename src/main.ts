@@ -8,12 +8,13 @@ import { createClones } from './render/effects/clones';
 import { createEyes } from './render/effects/eyes';
 import { createInvisibility } from './render/effects/invisibility';
 import { createSmoke } from './render/effects/smoke';
+import { createSubstitution } from './render/effects/substitution';
 import { createMaskTexture } from './render/maskTexture';
 import { createPlate } from './render/plate';
 import { createStage, type Stage } from './render/stage';
 import { createFace, eyeGeometry } from './tracking/face';
 import { createHands } from './tracking/hands';
-import { createSegmenter, type Mask } from './tracking/segment';
+import { createSegmenter, maskBBox, type Mask } from './tracking/segment';
 import { loadVision, type Vision } from './tracking/vision';
 import { createHud } from './ui/hud';
 import type { HandInput, MachineEvent, Pt } from './types';
@@ -44,13 +45,15 @@ let maskResult: Mask | null = null;
 function createEffects(s: Stage) {
   const maskTex = createMaskTexture();
   s.composite.uniforms.uMask.value = maskTex.texture;
+  const smoke = createSmoke(s);
   return {
     plate: createPlate(s),
     maskTex,
     eyes: createEyes(s),
     invisibility: createInvisibility(s),
-    smoke: createSmoke(s),
+    smoke,
     clones: createClones(s, maskTex.texture),
+    substitution: createSubstitution(s, smoke),
   };
 }
 
@@ -88,7 +91,7 @@ function ensure<T>(slot: Lazy<T>, what: string, make: (v: Vision) => Promise<T>)
   });
 }
 
-function onEvent(ev: MachineEvent) {
+function onEvent(ev: MachineEvent, t: number) {
   if (!stage || !fx) return;
   const { w, h } = stage.size();
   if (ev.type === 'needPlate') {
@@ -107,11 +110,34 @@ function onEvent(ev: MachineEvent) {
       for (const dx of fx.clones.positions()) fx.smoke.spawn(w * (0.5 + dx), h * 0.55, Math.min(w, h) * 0.3);
       sfx.poof();
       break;
+    case 'substitution':
+      startSubstitution(t);
+      break;
     case 'cancel':
       fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.35);
       sfx.poof();
       break;
   }
+}
+
+/** Finds where the user is right now and starts the substitution there. */
+function startSubstitution(t: number) {
+  if (!stage || !fx) return;
+  const { w, h } = stage.size();
+  if (segmenter.value && video) {
+    lastTs += 1;
+    maskResult = segmenter.value.segment(video, lastTs);
+    if (maskResult) fx.maskTex.update(maskResult);
+  } else ensure(segmenter, 'body tracking', (v) => createSegmenter(v, segWidth()));
+  const box = maskResult && maskBBox(maskResult.mask, maskResult.w, maskResult.h);
+  if (!box) {
+    // Nobody found (or body tracking still loading): just a puff of smoke.
+    fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.35);
+    sfx.poof();
+    return;
+  }
+  const cx = stage.toScreen({ x: box.x + box.w / 2, y: 0 }).x;
+  fx.substitution.start(box, cx < w / 2 ? 1 : -1, t);
 }
 
 function frame(t: number) {
@@ -131,7 +157,7 @@ function frame(t: number) {
   const sign = classifyFrame(handResult);
   const out = machine.step(sign, t, fx.plate.has());
   hud.setSign(out.hold.sign === 'none' ? sign : out.hold.sign, out.hold.progress);
-  out.events.forEach(onEvent);
+  out.events.forEach((ev) => onEvent(ev, t));
   const { eye, body } = out.state;
 
   // Face tracking only while an eye mode is on.
@@ -142,10 +168,11 @@ function frame(t: number) {
   const vs = stage.videoSize();
   fx.eyes.update(eye, faceResult ? eyeGeometry(faceResult, vs.w / vs.h) : null, t);
 
-  // Segmentation only while a body effect is on (or still fading out).
-  fx.invisibility.setActive(body === 'invisible' && !!segmenter.value);
-  fx.clones.setActive(body === 'clones' && !!segmenter.value, maxClones());
-  const needMask = body !== 'none' || fx.invisibility.active();
+  // Segmentation only while a body effect is on (or still fading out). Body modes pause during a substitution.
+  const subActive = fx.substitution.active();
+  fx.invisibility.setActive(body === 'invisible' && !!segmenter.value && !subActive);
+  fx.clones.setActive(body === 'clones' && !!segmenter.value && !subActive, maxClones());
+  const needMask = body !== 'none' || fx.invisibility.active() || subActive;
   if (needMask) {
     ensure(segmenter, 'body tracking', (v) => createSegmenter(v, segWidth()));
     if (segmenter.value && newFrame) {
@@ -159,6 +186,7 @@ function frame(t: number) {
   stage.composite.uniforms.uPlate.value = fx.plate.texture();
   fx.invisibility.update(t);
   fx.clones.update(t);
+  fx.substitution.update(t);
   fx.smoke.update(dt);
 
   if (debug) {
@@ -176,7 +204,10 @@ hud.onToggleSound((on) => sfx.setEnabled(on));
 hud.onCaptureRoom(() => {
   if (!fx) return;
   hud.showToast('Step out of view…', 3000);
-  fx.plate.capture((n) => hud.showCountdown(n)).then(() => hud.showToast('Room captured! Step back in.', 2500));
+  fx.plate.capture((n) => hud.showCountdown(n)).then(() => {
+    hud.showToast('Room captured! Step back in.', 2500);
+    ensure(segmenter, 'body tracking', (v) => createSegmenter(v, segWidth())); // ready for body effects
+  });
 });
 hud.onSwitchCamera(async () => {
   if (video) stopCamera(video);
