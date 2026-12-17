@@ -1,0 +1,8 @@
+node_modules
+dist
+release
+public/models
+public/wasm
+*.keystore
+.env*
+.superpowers
