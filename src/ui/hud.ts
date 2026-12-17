@@ -8,6 +8,7 @@ const LABELS: Record<FrameSign, string> = {
   twoBoth: '✌️✌️ Both',
   fist: '✊ Fist',
   open: '🖐 Open',
+  openBoth: '🙌 Seal',
 };
 
 const HAND_LINKS = [

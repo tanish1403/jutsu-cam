@@ -139,12 +139,12 @@ describe('createMachine', () => {
     expect(triggers(events)).toEqual(['sharingan']);
   });
 
-  test('a sign can fire again after it was released', () => {
+  test('a sign acts again after it was released (here: toggles off)', () => {
     const m = createMachine();
     run(m, 'two', 0, 1200);
     run(m, 'none', 1233, 1600);
     const { events } = run(m, 'two', 1633, 2200);
-    expect(triggers(events)).toEqual(['sharingan']);
+    expect(events).toEqual([{ type: 'off', effect: 'sharingan' }]);
   });
 
   test('keeping the palm up after substitution does not cancel', () => {
@@ -162,6 +162,42 @@ describe('createMachine', () => {
     const m = createMachine();
     const { events } = run(m, 'one', 0, 3000, false);
     expect(events.filter((e) => e.type === 'needPlate')).toHaveLength(1);
+  });
+
+  test('two again after release turns sharingan off', () => {
+    const m = createMachine();
+    run(m, 'two', 0, 500);
+    run(m, 'none', 533, 1600);
+    const { events, last } = run(m, 'two', 1633, 2200);
+    expect(events).toContainEqual({ type: 'off', effect: 'sharingan' });
+    expect(last.state.eye).toBe('none');
+  });
+
+  test('twoBoth again turns clones off without a plate', () => {
+    const m = createMachine();
+    run(m, 'twoBoth', 0, 500, true);
+    run(m, 'none', 533, 1600, false);
+    const { events, last } = run(m, 'twoBoth', 1633, 2200, false);
+    expect(events).toContainEqual({ type: 'off', effect: 'clones' });
+    expect(events).not.toContainEqual({ type: 'needPlate' });
+    expect(last.state.body).toBe('none');
+  });
+
+  test('three while sharingan is on switches to rinnegan', () => {
+    const m = createMachine();
+    run(m, 'two', 0, 500);
+    const { events, last } = run(m, 'three', 1600, 2200);
+    expect(triggers(events)).toEqual(['rinnegan']);
+    expect(events.some((e) => e.type === 'off')).toBe(false);
+    expect(last.state.eye).toBe('rinnegan');
+  });
+
+  test('both palms held do not cancel', () => {
+    const m = createMachine();
+    run(m, 'two', 0, 500);
+    const { events, last } = run(m, 'openBoth', 1600, 2600);
+    expect(triggers(events)).not.toContain('cancel');
+    expect(last.state.eye).toBe('sharingan');
   });
 
   test('hold progress is about half way at 250 ms and 0 during the cooldown', () => {

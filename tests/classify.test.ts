@@ -49,8 +49,11 @@ describe('classifyFrame', () => {
   test('one signing hand plus an unrecognised hand gives that sign', () => {
     expect(classifyFrame([three, other])).toBe('three');
   });
-  test('two open hands give open', () => {
-    expect(classifyFrame([open, open])).toBe('open');
+  test('two open hands give openBoth', () => {
+    expect(classifyFrame([open, open])).toBe('openBoth');
+  });
+  test('a single open hand is still open', () => {
+    expect(classifyFrame([open])).toBe('open');
   });
   test('a single hand gives its sign', () => {
     expect(classifyFrame([two])).toBe('two');

@@ -44,7 +44,12 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
   /** Applies an effect (or asks for a room plate) and starts the cooldown. */
   function fire(effect: EffectName, t: number, hasPlate: boolean, events: MachineEvent[]) {
     const needsPlate = effect === 'invisible' || effect === 'clones' || effect === 'substitution';
-    if (needsPlate && !hasPlate) {
+    const slot = effect === 'sharingan' || effect === 'rinnegan' ? 'eye' : effect === 'invisible' || effect === 'clones' || effect === 'amaterasu' ? 'body' : null;
+    if (slot && state[slot] === effect) {
+      // Toggle: the sign of an active mode turns it off (never needs the plate).
+      events.push({ type: 'off', effect });
+      state = { ...state, [slot]: 'none' };
+    } else if (needsPlate && !hasPlate) {
       events.push({ type: 'needPlate' });
     } else {
       events.push({ type: 'trigger', effect });
@@ -79,6 +84,7 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
     const out = (): MachineOutput => ({
       state,
       events,
+      seal: { active: false, steps: [], remainingMs: 0 },
       hold: {
         sign: holdSign,
         progress: holdSign === 'none' || t < cooldownUntil ? 0 : Math.min(1, (t - holdStart) / c.holdMs),

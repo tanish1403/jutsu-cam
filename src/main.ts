@@ -108,6 +108,12 @@ function onEvent(ev: MachineEvent, t: number) {
     hud.showPlatePrompt();
     return;
   }
+  if (ev.type === 'off') {
+    fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.2);
+    sfx.poof();
+    return;
+  }
+  if (ev.type !== 'trigger') return; // seal events are shown by the HUD
   switch (ev.effect) {
     case 'sharingan':
     case 'rinnegan':

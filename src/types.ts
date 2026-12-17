@@ -1,14 +1,32 @@
 export type Pt = { x: number; y: number; z?: number }; // normalised 0..1 video coords
 export type HandInput = { landmarks: Pt[]; handedness: 'Left' | 'Right' };
 export type HandSign = 'none' | 'one' | 'two' | 'three' | 'fist' | 'open' | 'other';
-export type FrameSign = 'none' | 'one' | 'two' | 'three' | 'twoBoth' | 'fist' | 'open';
+export type FrameSign = 'none' | 'one' | 'two' | 'three' | 'twoBoth' | 'fist' | 'open' | 'openBoth';
 export type EyeMode = 'none' | 'sharingan' | 'rinnegan';
-export type BodyMode = 'none' | 'invisible' | 'clones';
+export type BodyMode = 'none' | 'invisible' | 'clones' | 'amaterasu';
 export type ModeState = { eye: EyeMode; body: BodyMode };
-export type EffectName = 'sharingan' | 'rinnegan' | 'invisible' | 'clones' | 'substitution' | 'cancel';
-export type MachineEvent = { type: 'trigger'; effect: EffectName } | { type: 'needPlate' };
+export type EffectName =
+  | 'sharingan'
+  | 'rinnegan'
+  | 'invisible'
+  | 'clones'
+  | 'substitution'
+  | 'cancel'
+  | 'fireball'
+  | 'crows'
+  | 'amaterasu'
+  | 'kamui';
+export type MachineEvent =
+  | { type: 'trigger'; effect: EffectName }
+  | { type: 'off'; effect: EffectName } // a toggle was switched off by its own sign
+  | { type: 'needPlate' }
+  | { type: 'sealStart' }
+  | { type: 'sealStep'; steps: FrameSign[] }
+  | { type: 'sealFail' };
+export type SealState = { active: boolean; steps: FrameSign[]; remainingMs: number };
 export type MachineOutput = {
   state: ModeState;
   events: MachineEvent[];
   hold: { sign: FrameSign; progress: number }; // progress 0..1 toward holdMs
+  seal: SealState;
 };

@@ -38,5 +38,7 @@ export function classifyFrame(hands: HandInput[]): FrameSign {
   if (signs.length === 0) return 'none';
   if (signs.length === 1) return signs[0];
   if (signs[0] !== signs[1]) return 'none';
-  return signs[0] === 'two' ? 'twoBoth' : signs[0];
+  if (signs[0] === 'two') return 'twoBoth';
+  if (signs[0] === 'open') return 'openBoth';
+  return signs[0];
 }
