@@ -200,6 +200,83 @@ describe('createMachine', () => {
     expect(last.state.eye).toBe('sharingan');
   });
 
+  describe('seal mode', () => {
+    /** Both palms held 500 ms from t0: starts a seal. */
+    const seal = (m: M, t0: number, plate = true) => run(m, 'openBoth', t0, t0 + 500, plate);
+    /** A combo step: sign held 300 ms, then released for 200 ms. Returns the events. */
+    const stepSign = (m: M, sign: FrameSign, t0: number, plate = true) => [
+      ...run(m, sign, t0, t0 + 300, plate).events,
+      ...run(m, 'none', t0 + 333, t0 + 500, plate).events,
+    ];
+
+    test('the fireball combo fires fireball and ends the seal', () => {
+      const m = createMachine();
+      const s = seal(m, 0);
+      expect(s.events).toContainEqual({ type: 'sealStart' });
+      const ev = [...stepSign(m, 'fist', 533), ...stepSign(m, 'two', 1066), ...stepSign(m, 'three', 1600)];
+      expect(triggers(ev)).toEqual(['fireball']);
+      expect(m.step('none', 2200, true).seal.active).toBe(false);
+    });
+
+    test('combo steps do not toggle an eye mode', () => {
+      const m = createMachine();
+      run(m, 'two', 0, 500); // sharingan on
+      run(m, 'none', 533, 1600);
+      seal(m, 1633);
+      const ev = [...stepSign(m, 'three', 2166), ...stepSign(m, 'two', 2700), ...stepSign(m, 'one', 3233)];
+      expect(triggers(ev)).toEqual(['amaterasu']);
+      expect(ev.some((e) => e.type === 'off')).toBe(false);
+      expect(m.step('none', 3800, true).state).toEqual({ eye: 'sharingan', body: 'amaterasu' });
+    });
+
+    test('an abandoned seal fizzles once, then single signs work again', () => {
+      const m = createMachine();
+      seal(m, 0);
+      const idle = run(m, 'none', 533, 5500);
+      expect(idle.events.filter((e) => e.type === 'sealFail')).toHaveLength(1);
+      const after = run(m, 'two', 5600, 6100);
+      expect(triggers(after.events)).toEqual(['sharingan']);
+    });
+
+    test('a long-held sign counts as one step', () => {
+      const m = createMachine();
+      seal(m, 0);
+      const { events, last } = run(m, 'fist', 533, 2533);
+      expect(last.seal.steps).toEqual(['fist']);
+      expect(events.some((e) => e.type === 'sealFail')).toBe(false);
+    });
+
+    test('the crow combo without a plate asks for one and changes nothing', () => {
+      const m = createMachine();
+      seal(m, 0, false);
+      const ev = [...stepSign(m, 'two', 533, false), ...stepSign(m, 'one', 1066, false), ...stepSign(m, 'fist', 1600, false)];
+      expect(ev).toContainEqual({ type: 'needPlate' });
+      expect(triggers(ev)).toEqual([]);
+      const out = m.step('none', 2200, false);
+      expect(out.seal.active).toBe(false);
+      expect(out.state).toEqual({ eye: 'none', body: 'none' });
+    });
+
+    test('a wrong step fizzles', () => {
+      const m = createMachine();
+      seal(m, 0);
+      const ev = [...stepSign(m, 'fist', 533), ...stepSign(m, 'one', 1066)];
+      expect(ev).toContainEqual({ type: 'sealFail' });
+    });
+
+    test('the amaterasu combo again turns it off', () => {
+      const m = createMachine();
+      seal(m, 0);
+      stepSign(m, 'three', 533);
+      stepSign(m, 'two', 1066);
+      stepSign(m, 'one', 1600);
+      run(m, 'none', 2133, 3200);
+      seal(m, 3233);
+      const ev = [...stepSign(m, 'three', 3766), ...stepSign(m, 'two', 4300), ...stepSign(m, 'one', 4833)];
+      expect(ev).toContainEqual({ type: 'off', effect: 'amaterasu' });
+    });
+  });
+
   test('hold progress is about half way at 250 ms and 0 during the cooldown', () => {
     const m = createMachine();
     const half = run(m, 'two', 0, 250);

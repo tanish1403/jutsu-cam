@@ -1,13 +1,33 @@
 import type { EffectName, FrameSign, MachineEvent, MachineOutput, ModeState } from '../types';
+import { matchCombo } from './combos';
 
-export type MachineConfig = { holdMs: number; cooldownMs: number; fistOpenWindowMs: number; graceMs: number };
-export const DEFAULT_CONFIG: MachineConfig = { holdMs: 500, cooldownMs: 1000, fistOpenWindowMs: 1000, graceMs: 150 };
+export type MachineConfig = {
+  holdMs: number;
+  cooldownMs: number;
+  fistOpenWindowMs: number;
+  graceMs: number;
+  sealMs: number;
+  stepHoldMs: number;
+};
+export const DEFAULT_CONFIG: MachineConfig = {
+  holdMs: 500,
+  cooldownMs: 1000,
+  fistOpenWindowMs: 1000,
+  graceMs: 150,
+  sealMs: 4000,
+  stepHoldMs: 300,
+};
+
+const STEP_SIGNS: ReadonlySet<FrameSign> = new Set(['one', 'two', 'three', 'fist']);
+const PLATE_EFFECTS: ReadonlySet<EffectName> = new Set(['invisible', 'clones', 'substitution', 'crows', 'kamui']);
 
 /**
  * Turns a stream of per-frame signs into effect triggers.
  * A sign must be held for `holdMs` (short dropouts up to `graceMs` are forgiven).
  * After any trigger nothing is accepted for `cooldownMs`.
  * A held fist "arms" substitution: an open palm within `fistOpenWindowMs` of the fist fires it at once.
+ * Both palms held start a seal: for `sealMs`, single signs are suspended and three quick steps (each held
+ * `stepHoldMs`) fire a combo.
  */
 export function createMachine(cfg: Partial<MachineConfig> = {}) {
   const c = { ...DEFAULT_CONFIG, ...cfg };
@@ -23,6 +43,18 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
   // so holding a sign — or keeping the palm up after substitution — never re-triggers.
   let blocked: FrameSign = 'none';
   let blockedLastSeen = 0;
+  // Seal mode
+  let sealUntil = -Infinity;
+  let steps: FrameSign[] = [];
+  let stepSign: FrameSign = 'none';
+  let stepStart = 0;
+  let stepLastSeen = 0;
+  const sealActive = (t: number) => t < sealUntil;
+  const endSeal = () => {
+    sealUntil = -Infinity;
+    steps = [];
+    stepSign = 'none';
+  };
 
   const clearHold = () => {
     holdSign = 'none';
@@ -35,6 +67,7 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
     cooldownUntil = -Infinity;
     armed = false;
     blocked = 'none';
+    endSeal();
   }
 
   function cancelBody() {
@@ -42,8 +75,8 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
   }
 
   /** Applies an effect (or asks for a room plate) and starts the cooldown. */
-  function fire(effect: EffectName, t: number, hasPlate: boolean, events: MachineEvent[]) {
-    const needsPlate = effect === 'invisible' || effect === 'clones' || effect === 'substitution';
+  function fire(effect: EffectName, t: number, hasPlate: boolean, events: MachineEvent[], blockSign: FrameSign = holdSign) {
+    const needsPlate = PLATE_EFFECTS.has(effect);
     const slot = effect === 'sharingan' || effect === 'rinnegan' ? 'eye' : effect === 'invisible' || effect === 'clones' || effect === 'amaterasu' ? 'body' : null;
     if (slot && state[slot] === effect) {
       // Toggle: the sign of an active mode turns it off (never needs the plate).
@@ -54,10 +87,10 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
     } else {
       events.push({ type: 'trigger', effect });
       if (effect === 'sharingan' || effect === 'rinnegan') state = { ...state, eye: effect };
-      else if (effect === 'invisible' || effect === 'clones') state = { ...state, body: effect };
+      else if (effect === 'invisible' || effect === 'clones' || effect === 'amaterasu') state = { ...state, body: effect };
       else if (effect === 'cancel') state = { eye: 'none', body: 'none' };
     }
-    blocked = effect === 'substitution' ? 'open' : holdSign;
+    blocked = effect === 'substitution' ? 'open' : blockSign;
     blockedLastSeen = t;
     armed = false;
     clearHold();
@@ -84,7 +117,7 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
     const out = (): MachineOutput => ({
       state,
       events,
-      seal: { active: false, steps: [], remainingMs: 0 },
+      seal: { active: sealActive(t), steps: [...steps], remainingMs: Math.max(0, sealUntil - t) },
       hold: {
         sign: holdSign,
         progress: holdSign === 'none' || t < cooldownUntil ? 0 : Math.min(1, (t - holdStart) / c.holdMs),
@@ -93,6 +126,18 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
 
     if (t < cooldownUntil) {
       clearHold();
+      return out();
+    }
+
+    if (sealUntil !== -Infinity) {
+      if (!sealActive(t)) {
+        // Time ran out.
+        endSeal();
+        events.push({ type: 'sealFail' });
+        cooldownUntil = t + c.cooldownMs;
+        return out();
+      }
+      sealStep(sign, t, hasPlate, events);
       return out();
     }
 
@@ -118,7 +163,16 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
 
     // Only fire on a frame where the sign is actually visible, never during a forgiven dropout.
     if (holdSign !== 'none' && sign === holdSign && !fired && t - holdStart >= c.holdMs) {
-      if (holdSign === 'fist') {
+      if (holdSign === 'openBoth') {
+        // Start a seal.
+        events.push({ type: 'sealStart' });
+        sealUntil = t + c.sealMs;
+        steps = [];
+        stepSign = 'none';
+        blocked = 'openBoth';
+        blockedLastSeen = t;
+        clearHold();
+      } else if (holdSign === 'fist') {
         fired = true;
         armed = true;
         fistLastSeen = t;
@@ -128,6 +182,36 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
       }
     }
     return out();
+  }
+
+  /** One frame inside a seal: register steps (each held stepHoldMs, released before repeating) and match combos. */
+  function sealStep(sign: FrameSign, t: number, hasPlate: boolean, events: MachineEvent[]) {
+    if (STEP_SIGNS.has(sign)) {
+      if (sign === stepSign) stepLastSeen = t;
+      else if (stepSign === 'none' || t - stepLastSeen > c.graceMs) {
+        stepSign = sign;
+        stepStart = t;
+        stepLastSeen = t;
+      }
+    } else if (stepSign !== 'none' && t - stepLastSeen > c.graceMs) stepSign = 'none';
+
+    if (stepSign === 'none' || sign !== stepSign || t - stepStart < c.stepHoldMs) return;
+
+    steps.push(stepSign);
+    blocked = stepSign; // must be released before it counts again
+    blockedLastSeen = t;
+    const done = stepSign;
+    stepSign = 'none';
+    events.push({ type: 'sealStep', steps: [...steps] });
+    const m = matchCombo(steps);
+    if (m.status === 'match') {
+      endSeal();
+      fire(m.combo.effect, t, hasPlate, events, done);
+    } else if (m.status === 'fail') {
+      endSeal();
+      events.push({ type: 'sealFail' });
+      cooldownUntil = t + c.cooldownMs;
+    }
   }
 
   return { step, reset, cancelBody };
