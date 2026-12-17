@@ -1,0 +1,19 @@
+appId: com.jutsucam.app
+productName: Jutsu Cam
+copyright: Copyright © 2026 Jutsu Cam contributors (MIT)
+directories:
+  output: release
+files:
+  - dist/**
+  - electron/**
+  - package.json
+win:
+  target:
+    - nsis
+    - portable
+nsis:
+  artifactName: Jutsu-Cam-Setup-${version}.${ext}
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+portable:
+  artifactName: Jutsu-Cam-${version}-portable.${ext}

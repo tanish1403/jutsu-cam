@@ -13,7 +13,9 @@
     "dev:phone": "npm run predev && vite --host --mode phone",
     "prebuild": "npm run fetch-models && npm run copy-wasm",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "electron:dev": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win --publish never"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.4.0",
@@ -22,8 +24,12 @@
   "devDependencies": {
     "@types/three": "^0.187.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
-  }
+  },
+  "main": "electron/main.cjs",
+  "author": "Jutsu Cam contributors"
 }
