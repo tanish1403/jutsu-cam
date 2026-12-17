@@ -57,3 +57,27 @@ canvas.debug { position: absolute; inset: 0; }
   background: rgb(0 0 0 / 0.6); font-size: 14px; }
 body.meeting .toolbar, body.meeting .badge, body.meeting .toast, body.meeting .fps, body.meeting canvas.debug,
 body.meeting .list, body.meeting .seal { display: none; }
+
+.seal-next { margin-top: 4px; font: 500 13px system-ui, sans-serif; letter-spacing: 0; color: #ddd; }
+.seal.miss { animation: miss 0.4s ease-in-out; }
+@keyframes miss { 25% { transform: translateX(calc(-50% - 6px)); background: rgb(120 0 0 / 0.7); } 75% { transform: translateX(calc(-50% + 6px)); } }
+.tutorial { position: absolute; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 72px); transform: translateX(-50%);
+  width: min(460px, 92vw); padding: 14px 16px 12px; border-radius: 14px; background: rgb(0 0 0 / 0.75); backdrop-filter: blur(8px);
+  pointer-events: auto; line-height: 1.45; border: 1px solid rgb(255 122 24 / 0.5); }
+.tutorial[hidden] { display: none; }
+.tut-text { margin: 0 0 10px; font-size: 16px; }
+.tut-row { display: flex; align-items: center; gap: 8px; }
+.tut-count { flex: 1; font-size: 13px; color: #aaa; }
+.tutorial button { font: 600 14px system-ui, sans-serif; border: 0; border-radius: 999px; padding: 8px 16px; min-height: 36px; cursor: pointer;
+  color: #fff; background: rgb(255 255 255 / 0.14); }
+.tutorial .tut-next { background: #ff7a18; color: #000; }
+.tutorial button[hidden] { display: none; }
+body.meeting .tutorial { display: none; }
+@media (max-width: 480px) {
+  .toolbar { gap: 4px; padding: 4px; }
+  .toolbar button { padding: 8px 10px; min-width: 42px; }
+  .toolbar .lbl { display: none; }
+  .seal { top: calc(max(16px, env(safe-area-inset-top)) + 52px); }
+  .tutorial { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 60px); }
+  .tut-text { font-size: 15px; }
+}

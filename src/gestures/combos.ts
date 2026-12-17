@@ -22,3 +22,11 @@ export function matchCombo(steps: FrameSign[]): { status: 'partial' } | { status
   const prefix = COMBOS.some((c) => steps.every((s, i) => c.steps[i] === s));
   return prefix ? { status: 'partial' } : { status: 'fail' };
 }
+
+/** The signs that would continue a combo from `steps`, each with the combo it leads to. */
+export function nextSteps(steps: FrameSign[]): { sign: FrameSign; name: string }[] {
+  return COMBOS.filter((c) => c.steps.length > steps.length && steps.every((s, i) => c.steps[i] === s)).map((c) => ({
+    sign: c.steps[steps.length],
+    name: c.name,
+  }));
+}

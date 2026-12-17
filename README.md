@@ -20,7 +20,7 @@ Hold a sign for **half a second**. The ring in the top-left fills up while you h
 
 ## Seals
 
-Show 🙌 both palms for half a second to start a seal. You then have **4 seconds** to make three signs, holding each briefly. While a seal is open, single signs don't trigger their own effects. A wrong sign, or running out of time, ends the seal with a small puff.
+Show 🙌 both palms for half a second to start a seal. You then have **6 seconds** to make three signs with one hand, holding each for a moment (you can keep the other palm up). The strip at the top shows the signs that can come next. A sign that fits no seal is ignored (the strip shakes), so just make the right one. While a seal is open, single signs don't trigger their own effects. Running out of time ends the seal with a small puff.
 
 | Seal | Jutsu |
 |---|---|
@@ -30,6 +30,8 @@ Show 🙌 both palms for half a second to start a seal. You then have **4 second
 | ☝️ → ✊ → ☝️ | **Vortex Step** 📷: a swirling vortex pulls you in, then returns you |
 
 Press **☰** to see every sign and seal on screen. It lights up each step as you make it.
+
+A short guided tutorial opens the first time you start the app. Press **❓** to replay it.
 
 📷 These need a photo of the empty room first. Press **📷 Capture room**, step out of view during the 3-2-1 countdown, then step back in.
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { classifyFrame, classifyHand } from '../src/gestures/classify';
+import { classifyFrame, classifyHand, classifySealStep } from '../src/gestures/classify';
 import { makeHand } from './fixtures/hands';
 
 describe('classifyHand', () => {
@@ -57,5 +57,27 @@ describe('classifyFrame', () => {
   });
   test('a single hand gives its sign', () => {
     expect(classifyFrame([two])).toBe('two');
+  });
+});
+
+describe('classifySealStep', () => {
+  const one = makeHand({ index: true });
+  const two = makeHand({ index: true, middle: true });
+  const fist = makeHand({}, 'Left');
+  const open = makeHand({ thumb: true, index: true, middle: true, ring: true, pinky: true }, 'Left');
+
+  test('a step sign with the other palm still up counts', () => {
+    expect(classifySealStep([open, two])).toBe('two');
+    expect(classifySealStep([fist, open])).toBe('fist');
+  });
+  test('both hands making the same step sign count once', () => {
+    expect(classifySealStep([two, makeHand({ index: true, middle: true }, 'Left')])).toBe('two');
+  });
+  test('two different step signs give none', () => {
+    expect(classifySealStep([one, fist])).toBe('none');
+  });
+  test('open palms alone are not a step', () => {
+    expect(classifySealStep([open, open])).toBe('none');
+    expect(classifySealStep([])).toBe('none');
   });
 });

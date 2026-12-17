@@ -22,6 +22,7 @@ export type MachineEvent =
   | { type: 'needPlate' }
   | { type: 'sealStart' }
   | { type: 'sealStep'; steps: FrameSign[] }
+  | { type: 'sealMiss'; sign: FrameSign } // a step that fits no combo; ignored
   | { type: 'sealFail' };
 export type SealState = { active: boolean; steps: FrameSign[]; remainingMs: number };
 export type MachineOutput = {

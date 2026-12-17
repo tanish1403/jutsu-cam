@@ -42,3 +42,14 @@ export function classifyFrame(hands: HandInput[]): FrameSign {
   if (signs[0] === 'open') return 'openBoth';
   return signs[0];
 }
+
+const STEP_SIGNS: ReadonlySet<HandSign> = new Set(['one', 'two', 'three', 'fist']);
+
+/**
+ * The seal step shown by either hand. Unlike classifyFrame, the other hand may stay up as an open palm
+ * (people often lower only one hand after 🙌), and both hands making the same sign count once.
+ */
+export function classifySealStep(hands: HandInput[]): FrameSign {
+  const signs = new Set(hands.slice(0, 2).map(classifyHand).filter((s) => STEP_SIGNS.has(s)));
+  return signs.size === 1 ? ([...signs][0] as FrameSign) : 'none';
+}

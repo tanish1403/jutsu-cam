@@ -14,7 +14,7 @@ export const DEFAULT_CONFIG: MachineConfig = {
   cooldownMs: 1000,
   fistOpenWindowMs: 1000,
   graceMs: 150,
-  sealMs: 4000,
+  sealMs: 6000,
   stepHoldMs: 300,
 };
 
@@ -27,7 +27,8 @@ const PLATE_EFFECTS: ReadonlySet<EffectName> = new Set(['invisible', 'clones', '
  * After any trigger nothing is accepted for `cooldownMs`.
  * A held fist "arms" substitution: an open palm within `fistOpenWindowMs` of the fist fires it at once.
  * Both palms held start a seal: for `sealMs`, single signs are suspended and three quick steps (each held
- * `stepHoldMs`) fire a combo.
+ * `stepHoldMs`) fire a combo. A step that fits no combo is ignored (sealMiss), so a misread doesn't spoil the seal.
+ * During a seal, steps come from `sealSign` (see classifySealStep) so the other palm may stay up.
  */
 export function createMachine(cfg: Partial<MachineConfig> = {}) {
   const c = { ...DEFAULT_CONFIG, ...cfg };
@@ -105,9 +106,9 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
     open: 'cancel',
   };
 
-  function step(rawSign: FrameSign, t: number, hasPlate: boolean): MachineOutput {
+  function step(rawSign: FrameSign, t: number, hasPlate: boolean, sealSign?: FrameSign): MachineOutput {
     const events: MachineEvent[] = [];
-    let sign = rawSign;
+    let sign = sealUntil !== -Infinity ? (sealSign ?? (rawSign === 'twoBoth' ? 'two' : rawSign)) : rawSign;
     if (blocked !== 'none') {
       if (sign === blocked) {
         blockedLastSeen = t;
@@ -197,20 +198,20 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
 
     if (stepSign === 'none' || sign !== stepSign || t - stepStart < c.stepHoldMs) return;
 
-    steps.push(stepSign);
-    blocked = stepSign; // must be released before it counts again
-    blockedLastSeen = t;
     const done = stepSign;
+    blocked = done; // must be released before it counts again
+    blockedLastSeen = t;
     stepSign = 'none';
+    const m = matchCombo([...steps, done]);
+    if (m.status === 'fail') {
+      events.push({ type: 'sealMiss', sign: done });
+      return;
+    }
+    steps.push(done);
     events.push({ type: 'sealStep', steps: [...steps] });
-    const m = matchCombo(steps);
     if (m.status === 'match') {
       endSeal();
       fire(m.combo.effect, t, hasPlate, events, done);
-    } else if (m.status === 'fail') {
-      endSeal();
-      events.push({ type: 'sealFail' });
-      cooldownUntil = t + c.cooldownMs;
     }
   }
 

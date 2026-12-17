@@ -232,9 +232,9 @@ describe('createMachine', () => {
     test('an abandoned seal fizzles once, then single signs work again', () => {
       const m = createMachine();
       seal(m, 0);
-      const idle = run(m, 'none', 533, 5500);
+      const idle = run(m, 'none', 533, 7500);
       expect(idle.events.filter((e) => e.type === 'sealFail')).toHaveLength(1);
-      const after = run(m, 'two', 5600, 6100);
+      const after = run(m, 'two', 8600, 9100);
       expect(triggers(after.events)).toEqual(['ember']);
     });
 
@@ -257,11 +257,41 @@ describe('createMachine', () => {
       expect(out.state).toEqual({ eye: 'none', body: 'none' });
     });
 
-    test('a wrong step fizzles', () => {
+    test('a wrong step is ignored and the combo can still be finished', () => {
       const m = createMachine();
       seal(m, 0);
-      const ev = [...stepSign(m, 'fist', 533), ...stepSign(m, 'one', 1066)];
-      expect(ev).toContainEqual({ type: 'sealFail' });
+      const ev = [...stepSign(m, 'fist', 533), ...stepSign(m, 'one', 1066), ...stepSign(m, 'two', 1600), ...stepSign(m, 'three', 2133)];
+      expect(ev.some((e) => e.type === 'sealFail')).toBe(false);
+      expect(ev).toContainEqual({ type: 'sealMiss', sign: 'one' });
+      expect(triggers(ev)).toEqual(['fireball']);
+    });
+
+    test('steps come from the seal sign, so the other palm can stay up', () => {
+      const m = createMachine();
+      seal(m, 0);
+      // The frame sign is none (hands disagree) but the seal reader sees the step.
+      const ev: MachineEvent[] = [];
+      for (const [sign, t0] of [['fist', 533], ['two', 1066], ['three', 1600]] as const) {
+        for (let t = t0; t <= t0 + 330; t += 33) ev.push(...m.step('none', t, true, sign).events);
+        for (let t = t0 + 363; t <= t0 + 500; t += 33) ev.push(...m.step('none', t, true, 'none').events);
+      }
+      expect(triggers(ev)).toEqual(['fireball']);
+    });
+
+    test('a seal gives six seconds before it fizzles', () => {
+      const m = createMachine();
+      seal(m, 0);
+      const idle = run(m, 'none', 533, 6400);
+      expect(idle.events.filter((e) => e.type === 'sealFail')).toHaveLength(0);
+      expect(run(m, 'none', 6433, 6600).events).toContainEqual({ type: 'sealFail' });
+    });
+
+    test('two-hand two counts as a two step', () => {
+      const m = createMachine();
+      seal(m, 0);
+      stepSign(m, 'fist', 533);
+      const ev = [...stepSign(m, 'twoBoth', 1066), ...stepSign(m, 'three', 1600)];
+      expect(triggers(ev)).toEqual(['fireball']);
     });
 
     test('the shadow flame combo again turns it off', () => {

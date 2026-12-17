@@ -1,4 +1,5 @@
-import { COMBOS } from '../gestures/combos';
+import { COMBOS, nextSteps } from '../gestures/combos';
+import { DEFAULT_CONFIG } from '../gestures/machine';
 import { isAndroid } from '../platform';
 import type { FrameSign, HandInput, Pt, SealState } from '../types';
 
@@ -22,7 +23,7 @@ const SINGLE_SIGNS: [string, string][] = [
   ['✌️✌️', 'Echo Clones (again: off) 📷'],
   ['✊ → 🖐', 'Swap with a crate 📷'],
   ['🖐', 'Cancel everything'],
-  ['🙌', 'Start a seal (4 s)'],
+  ['🙌', 'Start a seal (6 s)'],
 ];
 
 const HAND_LINKS = [
@@ -40,11 +41,12 @@ export function createHud(root: HTMLElement) {
     </div>
     <div class="fps" hidden></div>
     <div class="toast" hidden></div>
-    <div class="seal" hidden><span class="seal-steps"></span><div class="seal-bar"><i></i></div></div>
+    <div class="seal" hidden><span class="seal-steps"></span><div class="seal-next"></div><div class="seal-bar"><i></i></div></div>
+    <div class="tutorial" hidden><p class="tut-text"></p><div class="tut-row"><span class="tut-count"></span><button class="tut-skip">Skip</button><button class="tut-next">Next</button></div></div>
     <aside class="list" hidden>
       <h2>Signs</h2>
       <ul>${SINGLE_SIGNS.map(([s, n]) => `<li><b>${s}</b> ${n}</li>`).join('')}</ul>
-      <h2>Seals <small>🙌 first, then</small></h2>
+      <h2>Seals <small>🙌 first, then one hand</small></h2>
       <ul class="combos">${COMBOS.map(
         (c) =>
           `<li data-effect="${c.effect}"><b>${c.steps
@@ -57,11 +59,12 @@ export function createHud(root: HTMLElement) {
     <div class="countdown" hidden></div>
     <div class="panel" hidden><p class="msg"></p><button class="retry">Retry</button></div>
     <nav class="toolbar">
-      <button data-act="capture" title="Capture the empty room (needed for invisibility, clones and substitution)">📷 Capture room</button>
+      <button data-act="capture" aria-label="Capture room" title="Capture the empty room (needed for invisibility, clones and substitution)">📷<span class="lbl"> Capture room</span></button>
       <button data-act="switch" title="Switch camera">🔄</button>
       <button data-act="sound" title="Sound on/off" aria-pressed="true">🔊</button>
       <button data-act="list" title="Jutsu list" aria-pressed="false">☰</button>
       <button data-act="meeting" title="Meeting mode: hide buttons for video calls (M)">🎥</button>
+      <button data-act="help" title="How to play">❓</button>
       <button data-act="debug" title="Show tracking points" aria-pressed="false">🐞</button>
     </nav>
     <canvas class="debug" hidden></canvas>`;
@@ -98,6 +101,9 @@ export function createHud(root: HTMLElement) {
   const sealBar = q<HTMLElement>('.seal-bar i');
   const list = q<HTMLElement>('.list');
   const hint = q<HTMLElement>('.meeting-hint');
+  const sealNext = q<HTMLElement>('.seal-next');
+  const tut = q<HTMLElement>('.tutorial');
+  let missTimer = 0;
   let lastSealKey = '';
   let hintTimer = 0;
 
@@ -142,7 +148,7 @@ export function createHud(root: HTMLElement) {
       fps.textContent = n === null ? '' : `${Math.round(n)} fps`;
     },
     /** The seal strip: steps so far and the time left. */
-    setSeal(s: SealState, sealMs = 4000) {
+    setSeal(s: SealState, sealMs = DEFAULT_CONFIG.sealMs) {
       seal.hidden = !s.active;
       if (!s.active) {
         lastSealKey = '';
@@ -152,8 +158,31 @@ export function createHud(root: HTMLElement) {
       if (key !== lastSealKey || !sealSteps.textContent) {
         lastSealKey = key;
         sealSteps.textContent = 'Seal: ' + [0, 1, 2].map((i) => (s.steps[i] ? EMOJI[s.steps[i]] : '_')).join(' ');
+        sealNext.textContent = 'Next: ' + nextSteps(s.steps).map((n) => `${EMOJI[n.sign]} ${n.name}`).join(' · ');
       }
       sealBar.style.transform = `scaleX(${s.remainingMs / sealMs})`;
+    },
+    /** Briefly marks the seal strip when a step fits no combo (it is ignored). */
+    flashSealMiss() {
+      seal.classList.remove('miss');
+      void seal.offsetWidth; // restart the animation
+      seal.classList.add('miss');
+      clearTimeout(missTimer);
+      missTimer = window.setTimeout(() => seal.classList.remove('miss'), 500);
+    },
+    /** Shows tutorial step `i` of `n` (null hides it). Next is labelled Done on the last step. */
+    setTutorial(text: string | null, i = 0, n = 0) {
+      tut.hidden = text === null;
+      if (text === null) return;
+      q<HTMLElement>('.tut-text').textContent = text;
+      q<HTMLElement>('.tut-count').textContent = `${i + 1} / ${n}`;
+      q<HTMLElement>('.tut-next').textContent = i === n - 1 ? 'Done' : 'Next';
+      q<HTMLElement>('.tut-skip').hidden = i === n - 1;
+    },
+    onTutorial(next: () => void, skip: () => void, help: () => void) {
+      q<HTMLButtonElement>('.tut-next').addEventListener('click', next);
+      q<HTMLButtonElement>('.tut-skip').addEventListener('click', skip);
+      on('help', help);
     },
     /** Highlights the combo steps matched so far in the Jutsu list. */
     setComboProgress(steps: FrameSign[]) {

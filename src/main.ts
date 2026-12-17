@@ -1,7 +1,8 @@
 import './style.css';
 import { sfx } from './audio/sfx';
 import { cameraErrorMessage, startCamera, stopCamera, type Facing } from './camera/camera';
-import { classifyFrame } from './gestures/classify';
+import { classifyFrame, classifySealStep } from './gestures/classify';
+import { TUTORIAL, tutorialNext } from './ui/tutorialSteps';
 import { createMachine } from './gestures/machine';
 import { maxClones, segWidth } from './platform';
 import { createClones } from './render/effects/clones';
@@ -129,6 +130,11 @@ function onEvent(ev: MachineEvent, t: number) {
   }
   if (ev.type === 'sealStart') {
     sfx.shimmer();
+    ensure(face, 'face tracking', createFace); // Fire Breath needs it; load it before the combo ends
+    return;
+  }
+  if (ev.type === 'sealMiss') {
+    hud.flashSealMiss();
     return;
   }
   if (ev.type === 'sealFail') {
@@ -203,6 +209,38 @@ function startAtUser(t: number, kind: 'substitution' | 'ravens' | 'vortex', begi
   begin(box);
 }
 
+// Guided tutorial: shown on first run, replayed with ❓.
+const TUTORIAL_KEY = 'jutsuCam.tutorialDone';
+let tutorialAt: number | null = null;
+function showTutorial(i: number | null) {
+  tutorialAt = i !== null && i < TUTORIAL.length ? i : null;
+  hud.setTutorial(tutorialAt === null ? null : TUTORIAL[tutorialAt].text, tutorialAt ?? 0, TUTORIAL.length);
+  if (tutorialAt === null) {
+    try {
+      localStorage.setItem(TUTORIAL_KEY, '1');
+    } catch {
+      /* storage unavailable: show it again next time */
+    }
+  }
+}
+function onTutorialEvent(ev: MachineEvent) {
+  if (tutorialAt === null) return;
+  const i = tutorialNext(tutorialAt, ev);
+  if (i !== tutorialAt) showTutorial(i);
+}
+hud.onTutorial(
+  () => tutorialAt !== null && showTutorial(tutorialAt + 1),
+  () => showTutorial(null),
+  () => showTutorial(0),
+);
+let tutorialSeen = false;
+try {
+  tutorialSeen = localStorage.getItem(TUTORIAL_KEY) === '1';
+} catch {
+  /* ignore */
+}
+if (!tutorialSeen) showTutorial(0);
+
 function frame(t: number) {
   if (!stage || !fx) return;
   const dt = prevFrame ? t - prevFrame : 16;
@@ -220,11 +258,14 @@ function frame(t: number) {
   if (videoSizeWatch.changed(vsNow.w, vsNow.h)) cameraChanged();
 
   const sign = classifyFrame(handResult);
-  const out = machine.step(sign, t, fx.plate.has());
+  const out = machine.step(sign, t, fx.plate.has(), classifySealStep(handResult));
   hud.setSign(out.hold.sign === 'none' ? sign : out.hold.sign, out.hold.progress);
   hud.setSeal(out.seal);
   hud.setComboProgress(out.seal.steps);
-  out.events.forEach((ev) => onEvent(ev, t));
+  out.events.forEach((ev) => {
+    onEvent(ev, t);
+    onTutorialEvent(ev);
+  });
   const { eye, body } = out.state;
 
   // Face tracking only while an eye mode or Fire Breath is on.
