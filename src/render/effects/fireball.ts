@@ -3,7 +3,7 @@ import { maxFireParticles } from '../../platform';
 import type { Stage } from '../stage';
 import vert from '../shaders/fire.vert.glsl?raw';
 import frag from '../shaders/fire.frag.glsl?raw';
-import { fireballPhase } from './fireballPhase';
+import { clampFireSize, fireballPhase } from './fireballPhase';
 
 const LIFE_MS = 900;
 
@@ -39,6 +39,8 @@ export function createFireball(stage: Stage) {
   points.visible = false;
   stage.scene.add(points);
 
+  const gl = stage.renderer.getContext();
+  const maxPoint = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] / stage.renderer.getPixelRatio();
   let start = -1;
   let next = 0;
   let carry = 0; // fractional particles owed to the next frame
@@ -101,7 +103,7 @@ export function createFireball(stage: Stage) {
         const k = Math.min(1, p.age / LIFE_MS);
         pos[i * 3] = p.x;
         pos[i * 3 + 1] = p.y;
-        size[i] = p.alive ? p.size0 + (p.size1 - p.size0) * Math.sqrt(k) : 0;
+        size[i] = p.alive ? clampFireSize(p.size0 + (p.size1 - p.size0) * Math.sqrt(k), stage.size().h, maxPoint) : 0;
         life[i] = p.alive ? k : 1;
       }
       geo.attributes.position.needsUpdate = true;

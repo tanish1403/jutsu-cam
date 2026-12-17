@@ -24,6 +24,8 @@ import { loadVision, type Vision } from './tracking/vision';
 import { createHud } from './ui/hud';
 import type { HandInput, MachineEvent, Pt } from './types';
 import { createSizeWatcher, singleFlight } from './util/flow';
+import { createDoubleTap } from './util/doubleTap';
+import { createExclusive } from './util/exclusive';
 
 type Lazy<T> = { value: T | null; loading: boolean };
 
@@ -148,7 +150,7 @@ function onEvent(ev: MachineEvent, t: number) {
       sfx.poof();
       break;
     case 'substitution':
-      startAtUser(t, (box) => {
+      startAtUser(t, 'substitution', (box) => {
         const cx = stage!.toScreen({ x: box.x + box.w / 2, y: 0 }).x;
         fx!.substitution.start(box, cx < w / 2 ? 1 : -1, t);
       });
@@ -157,10 +159,10 @@ function onEvent(ev: MachineEvent, t: number) {
       sfx.roar(1200);
       break;
     case 'vortex':
-      startAtUser(t, (box) => fx!.vortex.start(box, t));
+      startAtUser(t, 'vortex', (box) => fx!.vortex.start(box, t));
       break;
     case 'ravens':
-      startAtUser(t, (box) => {
+      startAtUser(t, 'ravens', (box) => {
         fx!.ravens.start(box, t);
         sfx.flutter();
         sfx.poof();
@@ -179,7 +181,7 @@ function onEvent(ev: MachineEvent, t: number) {
 }
 
 /** Finds where the user is right now and starts a one-shot body effect there. */
-function startAtUser(t: number, begin: (box: BBox) => void) {
+function startAtUser(t: number, kind: 'substitution' | 'ravens' | 'vortex', begin: (box: BBox) => void) {
   if (!stage || !fx) return;
   const { w, h } = stage.size();
   if (segmenter.value && video) {
@@ -187,6 +189,11 @@ function startAtUser(t: number, begin: (box: BBox) => void) {
     if (maskResult) fx.maskTex.update(maskResult);
   } else ensure(segmenter, 'body tracking', (v) => createSegmenter(v, segWidth()));
   const box = maskResult && maskBBox(maskResult.mask, maskResult.w, maskResult.h);
+  if (box) {
+    // Only one one-shot at a time: they share the uniform that hides the user.
+    const group = createExclusive({ substitution: fx.substitution, ravens: fx.ravens, vortex: fx.vortex });
+    group.cancelOthers(kind);
+  }
   if (!box) {
     // Nobody found (or body tracking still loading): just a puff of smoke.
     fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.35);
@@ -283,7 +290,13 @@ function setMeeting(on: boolean) {
   window.jutsuDesktop?.setMeetingAspect(on);
 }
 hud.onToggleMeeting(() => setMeeting(!meeting));
+// Phones have no M or Esc key: a double tap anywhere leaves Meeting mode.
+const doubleTap = createDoubleTap(350);
+window.addEventListener('pointerdown', (e) => {
+  if (meeting && doubleTap.tap(e.timeStamp)) setMeeting(false);
+});
 window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.key === 'm' || e.key === 'M') setMeeting(!meeting);
   else if (e.key === 'Escape' && meeting) setMeeting(false);
 });

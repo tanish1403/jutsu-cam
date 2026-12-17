@@ -1,4 +1,5 @@
 import { COMBOS } from '../gestures/combos';
+import { isAndroid } from '../platform';
 import type { FrameSign, HandInput, Pt, SealState } from '../types';
 
 const LABELS: Record<FrameSign, string> = {
@@ -52,7 +53,7 @@ export function createHud(root: HTMLElement) {
       ).join('')}</ul>
       <p class="note">📷 needs Capture room first.</p>
     </aside>
-    <div class="meeting-hint" hidden>Meeting mode: press M or Esc to exit</div>
+    <div class="meeting-hint" hidden>${isAndroid() ? 'Meeting mode: double-tap to exit' : 'Meeting mode: press M or Esc (or double-click) to exit'}</div>
     <div class="countdown" hidden></div>
     <div class="panel" hidden><p class="msg"></p><button class="retry">Retry</button></div>
     <nav class="toolbar">

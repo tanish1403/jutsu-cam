@@ -13,3 +13,8 @@ export function mouthPoint(face: Pt[]): Pt | null {
   if (face.length < 478) return null;
   return { x: (face[13].x + face[14].x) / 2, y: (face[13].y + face[14].y) / 2 };
 }
+
+/** Caps a fire particle's size (px): huge point sprites cost too much on phones, and GPUs clamp them anyway. */
+export function clampFireSize(sizePx: number, screenH: number, maxPointPx: number): number {
+  return Math.min(sizePx, screenH * 0.5, maxPointPx);
+}
