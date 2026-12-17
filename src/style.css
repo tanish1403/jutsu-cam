@@ -1,0 +1,37 @@
+:root { color-scheme: dark; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; touch-action: manipulation; }
+#stage { position: fixed; inset: 0; display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud button { pointer-events: auto; }
+
+.badge { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 16px; display: flex; align-items: center; gap: 10px;
+  padding: 6px 14px 6px 6px; border-radius: 999px; background: rgb(0 0 0 / 0.55); backdrop-filter: blur(6px); font-weight: 600; }
+.badge svg { width: 36px; height: 36px; transform: rotate(-90deg); }
+.badge circle { fill: none; stroke-width: 4; }
+.badge .track { stroke: rgb(255 255 255 / 0.2); }
+.badge .ring { stroke: #ff7a18; stroke-linecap: round; transition: stroke-dashoffset 60ms linear; }
+
+.fps { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; font: 600 13px ui-monospace, monospace;
+  padding: 4px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.55); }
+
+.toolbar { position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; gap: 8px; padding: 6px; border-radius: 999px; background: rgb(0 0 0 / 0.5); backdrop-filter: blur(6px); }
+.toolbar button { font: 600 15px system-ui, sans-serif; color: #fff; background: rgb(255 255 255 / 0.12); border: 0;
+  border-radius: 999px; padding: 10px 14px; min-height: 44px; min-width: 44px; cursor: pointer; }
+.toolbar button:hover { background: rgb(255 255 255 / 0.22); }
+.toolbar button:focus-visible { outline: 2px solid #ff7a18; outline-offset: 2px; }
+.toolbar button[data-act="debug"][aria-pressed="true"] { background: #ff7a18; }
+.toolbar button.pulse { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { background: #ff7a18; } }
+
+.toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); max-width: min(90vw, 440px); text-align: center;
+  padding: 12px 18px; border-radius: 12px; background: rgb(0 0 0 / 0.7); font-weight: 500; line-height: 1.4; }
+.countdown { position: absolute; inset: 0; display: grid; place-items: center; font: 800 min(40vw, 240px)/1 system-ui, sans-serif;
+  color: #ff7a18; text-shadow: 0 4px 30px rgb(0 0 0 / 0.6); }
+.panel { position: absolute; inset: 0; display: grid; place-content: center; gap: 16px; padding: 24px; text-align: center; background: #111; }
+.panel[hidden], .toast[hidden], .countdown[hidden], .badge[hidden], .fps[hidden], canvas.debug[hidden] { display: none; }
+.panel .msg { max-width: 420px; line-height: 1.5; margin: 0; }
+.panel button { pointer-events: auto; justify-self: center; font: 600 16px system-ui; padding: 12px 28px; border: 0; border-radius: 999px;
+  background: #ff7a18; color: #000; cursor: pointer; }
+canvas.debug { position: absolute; inset: 0; }
