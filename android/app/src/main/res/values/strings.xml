@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Jutsu Cam</string>
+    <string name="title_activity_main">Jutsu Cam</string>
+    <string name="package_name">com.jutsucam.app</string>
+    <string name="custom_url_scheme">com.jutsucam.app</string>
+</resources>
