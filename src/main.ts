@@ -3,7 +3,8 @@ import { sfx } from './audio/sfx';
 import { cameraErrorMessage, startCamera, stopCamera, type Facing } from './camera/camera';
 import { classifyFrame } from './gestures/classify';
 import { createMachine } from './gestures/machine';
-import { segWidth } from './platform';
+import { maxClones, segWidth } from './platform';
+import { createClones } from './render/effects/clones';
 import { createEyes } from './render/effects/eyes';
 import { createInvisibility } from './render/effects/invisibility';
 import { createSmoke } from './render/effects/smoke';
@@ -49,6 +50,7 @@ function createEffects(s: Stage) {
     eyes: createEyes(s),
     invisibility: createInvisibility(s),
     smoke: createSmoke(s),
+    clones: createClones(s, maskTex.texture),
   };
 }
 
@@ -101,6 +103,10 @@ function onEvent(ev: MachineEvent) {
     case 'invisible':
       sfx.shimmer();
       break;
+    case 'clones':
+      for (const dx of fx.clones.positions()) fx.smoke.spawn(w * (0.5 + dx), h * 0.55, Math.min(w, h) * 0.3);
+      sfx.poof();
+      break;
     case 'cancel':
       fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.35);
       sfx.poof();
@@ -138,16 +144,21 @@ function frame(t: number) {
 
   // Segmentation only while a body effect is on (or still fading out).
   fx.invisibility.setActive(body === 'invisible' && !!segmenter.value);
+  fx.clones.setActive(body === 'clones' && !!segmenter.value, maxClones());
   const needMask = body !== 'none' || fx.invisibility.active();
   if (needMask) {
     ensure(segmenter, 'body tracking', (v) => createSegmenter(v, segWidth()));
     if (segmenter.value && newFrame) {
       maskResult = segmenter.value.segment(video!, ts);
-      if (maskResult) fx.maskTex.update(maskResult);
+      if (maskResult) {
+        fx.maskTex.update(maskResult);
+        fx.clones.push();
+      }
     }
   }
   stage.composite.uniforms.uPlate.value = fx.plate.texture();
   fx.invisibility.update(t);
+  fx.clones.update(t);
   fx.smoke.update(dt);
 
   if (debug) {
