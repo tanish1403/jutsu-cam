@@ -95,7 +95,7 @@ The first `npm run dev` or `npm run build` downloads Google's free MediaPipe mod
 ### How it works
 
 - **Tracking:** [MediaPipe](https://ai.google.dev/edge/mediapipe) finds your hands (every frame), your face and irises (only while an eye effect is on), and your body outline (only while a body effect is on).
-- **Signs:** `src/gestures/` turns hand points into signs, and signs into effects. It handles hold timing, the cooldown and fist → open.
+- **Signs:** `src/gestures/` turns hand points into signs, and signs into effects. It handles hold timing, the cooldown, fist → open, toggling off and seal combos (`combos.ts`).
 - **Effects:** drawn with [Three.js](https://threejs.org) and GLSL shaders in `src/render/`.
 - **Apps:** Electron wraps the web app for Windows (`electron/`), and Capacitor wraps it for Android (`android/`).
 
