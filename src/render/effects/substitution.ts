@@ -1,3 +1,4 @@
+import type { BBox } from '../../tracking/segment';
 import * as THREE from 'three';
 import { sfx } from '../../audio/sfx';
 import type { Stage } from '../stage';
@@ -5,7 +6,6 @@ import { drawCrateTexture } from './crateTexture';
 import type { createSmoke } from './smoke';
 import { substitutionPhase } from './substitutionPhase';
 
-type BBox = { x: number; y: number; w: number; h: number }; // normalised video coords
 
 /** Substitution: poof, a wooden crate where the user stood, then the user slides back in from the side. */
 export function createSubstitution(stage: Stage, smoke: ReturnType<typeof createSmoke>) {
@@ -31,7 +31,7 @@ export function createSubstitution(stage: Stage, smoke: ReturnType<typeof create
   const reset = () => {
     start = -1;
     decoy.visible = false;
-    u.uSubHide.value = 0;
+    u.uHide.value = 0;
     u.uSubShow.value = 0;
     u.uSubShift.value = 0;
   };
@@ -72,7 +72,7 @@ export function createSubstitution(stage: Stage, smoke: ReturnType<typeof create
       }
       decoy.visible = true;
       mat.opacity = phase === 'decoy' ? 1 : Math.max(0, 1 - (elapsed - 1000) / 300);
-      u.uSubHide.value = 1;
+      u.uHide.value = 1;
       u.uSubShow.value = phase === 'return' ? 1 : 0;
       u.uSubShift.value = offsetX * side;
     },

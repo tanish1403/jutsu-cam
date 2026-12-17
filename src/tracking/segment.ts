@@ -3,9 +3,11 @@ import { createClock } from './clock';
 import { modelUrl, withGpuFallback } from './vision';
 
 export type Mask = { mask: Float32Array; w: number; h: number };
+/** A box in normalised (0..1) video coordinates. */
+export type BBox = { x: number; y: number; w: number; h: number };
 
 /** Bounding box (normalised 0..1) of mask values at or above `threshold`, or null if there are none. */
-export function maskBBox(mask: Float32Array, w: number, h: number, threshold = 0.5) {
+export function maskBBox(mask: Float32Array, w: number, h: number, threshold = 0.5): BBox | null {
   let minX = w;
   let minY = h;
   let maxX = -1;

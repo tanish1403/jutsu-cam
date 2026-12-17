@@ -99,6 +99,31 @@ export const sfx = {
     s.stop(t + d);
     lfo.stop(t + d);
   },
+  /** Wing flutter: short noise bursts pulsing at ~18 Hz for 0.6 s. */
+  flutter() {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1200;
+    f.Q.value = 0.8;
+    const g = envelope(c, 0.5, 0.02, 0.6);
+    const am = c.createGain();
+    am.gain.value = 0.5;
+    const lfo = c.createOscillator();
+    lfo.type = 'square';
+    lfo.frequency.value = 18;
+    const depth = c.createGain();
+    depth.gain.value = 0.5;
+    lfo.connect(depth).connect(am.gain);
+    const s = noiseSource(c);
+    s.connect(f).connect(am).connect(g);
+    s.start(t);
+    lfo.start(t);
+    s.stop(t + 0.65);
+    lfo.stop(t + 0.65);
+  },
   /** Short detuned sine chord. */
   shimmer() {
     const c = audio();

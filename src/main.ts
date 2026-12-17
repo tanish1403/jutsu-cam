@@ -9,6 +9,7 @@ import { createEyes } from './render/effects/eyes';
 import { createFireball } from './render/effects/fireball';
 import { mouthPoint } from './render/effects/fireballPhase';
 import { createInvisibility } from './render/effects/invisibility';
+import { createRavens } from './render/effects/ravens';
 import { createSmoke } from './render/effects/smoke';
 import { createSubstitution } from './render/effects/substitution';
 import { createMaskTexture } from './render/maskTexture';
@@ -16,7 +17,7 @@ import { createPlate } from './render/plate';
 import { createStage, type Stage } from './render/stage';
 import { createFace, eyeGeometry } from './tracking/face';
 import { createHands } from './tracking/hands';
-import { createSegmenter, maskBBox, type Mask } from './tracking/segment';
+import { createSegmenter, maskBBox, type BBox, type Mask } from './tracking/segment';
 import { loadVision, type Vision } from './tracking/vision';
 import { createHud } from './ui/hud';
 import type { HandInput, MachineEvent, Pt } from './types';
@@ -59,6 +60,7 @@ function createEffects(s: Stage) {
     clones: createClones(s, maskTex.texture),
     substitution: createSubstitution(s, smoke),
     fireball: createFireball(s),
+    ravens: createRavens(s, smoke),
   };
 }
 
@@ -92,6 +94,7 @@ function cameraChanged() {
   fx?.plate.clear();
   fx?.substitution.cancel();
   fx?.fireball.cancel();
+  fx?.ravens.cancel();
 }
 
 /** Loads a model the first time it's needed, showing a toast meanwhile. */
@@ -140,7 +143,17 @@ function onEvent(ev: MachineEvent, t: number) {
       sfx.poof();
       break;
     case 'substitution':
-      startSubstitution(t);
+      startAtUser(t, (box) => {
+        const cx = stage!.toScreen({ x: box.x + box.w / 2, y: 0 }).x;
+        fx!.substitution.start(box, cx < w / 2 ? 1 : -1, t);
+      });
+      break;
+    case 'ravens':
+      startAtUser(t, (box) => {
+        fx!.ravens.start(box, t);
+        sfx.flutter();
+        sfx.poof();
+      });
       break;
     case 'fireball':
       fx.fireball.start(t);
@@ -154,8 +167,8 @@ function onEvent(ev: MachineEvent, t: number) {
   }
 }
 
-/** Finds where the user is right now and starts the substitution there. */
-function startSubstitution(t: number) {
+/** Finds where the user is right now and starts a one-shot body effect there. */
+function startAtUser(t: number, begin: (box: BBox) => void) {
   if (!stage || !fx) return;
   const { w, h } = stage.size();
   if (segmenter.value && video) {
@@ -169,8 +182,7 @@ function startSubstitution(t: number) {
     sfx.poof();
     return;
   }
-  const cx = stage.toScreen({ x: box.x + box.w / 2, y: 0 }).x;
-  fx.substitution.start(box, cx < w / 2 ? 1 : -1, t);
+  begin(box);
 }
 
 function frame(t: number) {
@@ -213,11 +225,11 @@ function frame(t: number) {
   }
   fx.fireball.update(t, dt, mouth ? stage.toScreen(mouth) : null, facePx);
 
-  // Segmentation only while a body effect is on (or still fading out). Body modes pause during a substitution.
-  const subActive = fx.substitution.active();
-  fx.invisibility.setActive(body === 'invisible' && !!segmenter.value && !subActive);
-  fx.clones.setActive(body === 'clones' && !!segmenter.value && !subActive, maxClones());
-  const needMask = body !== 'none' || fx.invisibility.active() || subActive;
+  // Segmentation only while a body effect is on (or still fading out). Body modes pause during a one-shot.
+  const oneShotActive = fx.substitution.active() || fx.ravens.active();
+  fx.invisibility.setActive(body === 'invisible' && !!segmenter.value && !oneShotActive);
+  fx.clones.setActive(body === 'clones' && !!segmenter.value && !oneShotActive, maxClones());
+  const needMask = body !== 'none' || fx.invisibility.active() || oneShotActive;
   if (needMask) {
     ensure(segmenter, 'body tracking', (v) => createSegmenter(v, segWidth()));
     if (segmenter.value && newFrame) {
@@ -232,6 +244,7 @@ function frame(t: number) {
   fx.invisibility.update(t);
   fx.clones.update(t);
   fx.substitution.update(t);
+  fx.ravens.update(t);
   fx.smoke.update(dt);
 
   if (debug) {

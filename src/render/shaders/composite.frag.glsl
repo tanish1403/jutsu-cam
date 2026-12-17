@@ -27,7 +27,7 @@ uniform float uCloneScale;
 uniform float uClonesAlpha;
 
 // Substitution
-uniform float uSubHide;    // 0..1: replace the user with the empty room
+uniform float uHide;       // 0..1: replace the user with the empty room (swap, ravens, vortex)
 uniform float uSubShow;    // 0..1: draw the user's cut-out shifted by uSubShift
 uniform float uSubShift;   // fraction of screen width
 
@@ -80,7 +80,7 @@ void main() {
     col = mix(col, mix(col, inv, max(m0, edge)), uInvis);
   }
 
-  if (uSubHide > 0.001) col = mix(col, vid(uPlate, uv).rgb, m0 * uSubHide);
+  if (uHide > 0.001) col = mix(col, vid(uPlate, uv).rgb, m0 * uHide);
   if (uSubShow > 0.001) {
     vec2 cu = screenToUv(px - vec2(uSubShift * uScreen.x, 0.0));
     float cm = smoothstep(0.3, 0.7, msk(cu)) * inside(cu);
