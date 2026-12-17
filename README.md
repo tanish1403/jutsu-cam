@@ -77,7 +77,7 @@ All tools are free.
 
 | Tool | Needed for |
 |---|---|
-| [Node.js](https://nodejs.org) 20 or newer | everything |
+| [Node.js](https://nodejs.org) 24 or newer | everything |
 | [Android Studio](https://developer.android.com/studio) (includes the Android SDK and Java 21) | Android builds |
 
 ```bash
