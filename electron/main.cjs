@@ -1,5 +1,5 @@
 // Windows (desktop) wrapper: serves the built app from dist/ over a private app:// scheme.
-const { app, BrowserWindow, protocol, session } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, session } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
@@ -50,6 +50,7 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       autoplayPolicy: 'no-user-gesture-required',
+      preload: path.join(__dirname, 'preload.cjs'),
     },
   });
   // Keep navigation inside the app; never open other sites in this window.
@@ -59,6 +60,26 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.loadURL('app://bundle/index.html');
 }
+
+// Meeting mode: keep the page at 16:9, which video calls expect. The page reports its own size,
+// because the window's frame (and the hidden menu bar) are not part of what OBS captures.
+ipcMain.on('meeting-aspect', (event, msg) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || typeof msg !== 'object' || msg === null) return;
+  const pw = Number(msg.width);
+  const ph = Number(msg.height);
+  if (msg.on !== true || !(pw > 0) || !(ph > 0)) {
+    win.setAspectRatio(0);
+    return;
+  }
+  const [ow, oh] = win.getSize();
+  const extra = { width: Math.max(0, ow - pw), height: Math.max(0, oh - ph) };
+  const targetH = Math.round((pw * 9) / 16);
+  win.setSize(ow, targetH + extra.height);
+  // extraSize only works on macOS; on Windows the ratio covers the whole window, frame included.
+  if (process.platform === 'darwin') win.setAspectRatio(16 / 9, extra);
+  else win.setAspectRatio(ow / (targetH + extra.height));
+});
 
 app.whenReady().then(() => {
   protocol.handle('app', serve);

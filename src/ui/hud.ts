@@ -1,4 +1,5 @@
-import type { FrameSign, HandInput, Pt } from '../types';
+import { COMBOS } from '../gestures/combos';
+import type { FrameSign, HandInput, Pt, SealState } from '../types';
 
 const LABELS: Record<FrameSign, string> = {
   none: '',
@@ -10,6 +11,18 @@ const LABELS: Record<FrameSign, string> = {
   open: '🖐 Open',
   openBoth: '🙌 Seal',
 };
+
+const EMOJI: Partial<Record<FrameSign, string>> = { one: '☝️', two: '✌️', three: '🤟', fist: '✊' };
+
+const SINGLE_SIGNS: [string, string][] = [
+  ['✌️', 'Sharingan (again: off)'],
+  ['🤟', 'Rinnegan (again: off)'],
+  ['☝️', 'Invisibility (again: off) 📷'],
+  ['✌️✌️', 'Shadow Clones (again: off) 📷'],
+  ['✊ → 🖐', 'Substitution 📷'],
+  ['🖐', 'Cancel everything'],
+  ['🙌', 'Start a seal (4 s)'],
+];
 
 const HAND_LINKS = [
   [0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
@@ -26,12 +39,28 @@ export function createHud(root: HTMLElement) {
     </div>
     <div class="fps" hidden></div>
     <div class="toast" hidden></div>
+    <div class="seal" hidden><span class="seal-steps"></span><div class="seal-bar"><i></i></div></div>
+    <aside class="list" hidden>
+      <h2>Signs</h2>
+      <ul>${SINGLE_SIGNS.map(([s, n]) => `<li><b>${s}</b> ${n}</li>`).join('')}</ul>
+      <h2>Seals <small>🙌 first, then</small></h2>
+      <ul class="combos">${COMBOS.map(
+        (c) =>
+          `<li data-effect="${c.effect}"><b>${c.steps
+            .map((s, i) => `<span data-i="${i}">${EMOJI[s]}</span>`)
+            .join(' → ')}</b> ${c.name}${c.needsPlate ? ' 📷' : ''}</li>`,
+      ).join('')}</ul>
+      <p class="note">📷 needs Capture room first.</p>
+    </aside>
+    <div class="meeting-hint" hidden>Meeting mode: press M or Esc to exit</div>
     <div class="countdown" hidden></div>
     <div class="panel" hidden><p class="msg"></p><button class="retry">Retry</button></div>
     <nav class="toolbar">
       <button data-act="capture" title="Capture the empty room (needed for invisibility, clones and substitution)">📷 Capture room</button>
       <button data-act="switch" title="Switch camera">🔄</button>
       <button data-act="sound" title="Sound on/off" aria-pressed="true">🔊</button>
+      <button data-act="list" title="Jutsu list" aria-pressed="false">☰</button>
+      <button data-act="meeting" title="Meeting mode: hide buttons for video calls (M)">🎥</button>
       <button data-act="debug" title="Show tracking points" aria-pressed="false">🐞</button>
     </nav>
     <canvas class="debug" hidden></canvas>`;
@@ -62,6 +91,14 @@ export function createHud(root: HTMLElement) {
       cb(v);
     });
   };
+
+  const seal = q<HTMLElement>('.seal');
+  const sealSteps = q<HTMLElement>('.seal-steps');
+  const sealBar = q<HTMLElement>('.seal-bar i');
+  const list = q<HTMLElement>('.list');
+  const hint = q<HTMLElement>('.meeting-hint');
+  let lastSealKey = '';
+  let hintTimer = 0;
 
   let toastTimer = 0;
   let retryFn: (() => void) | null = null;
@@ -103,6 +140,44 @@ export function createHud(root: HTMLElement) {
       fps.hidden = n === null;
       fps.textContent = n === null ? '' : `${Math.round(n)} fps`;
     },
+    /** The seal strip: steps so far and the time left. */
+    setSeal(s: SealState, sealMs = 4000) {
+      seal.hidden = !s.active;
+      if (!s.active) {
+        lastSealKey = '';
+        return;
+      }
+      const key = s.steps.join(',');
+      if (key !== lastSealKey || !sealSteps.textContent) {
+        lastSealKey = key;
+        sealSteps.textContent = 'Seal: ' + [0, 1, 2].map((i) => (s.steps[i] ? EMOJI[s.steps[i]] : '_')).join(' ');
+      }
+      sealBar.style.transform = `scaleX(${s.remainingMs / sealMs})`;
+    },
+    /** Highlights the combo steps matched so far in the Jutsu list. */
+    setComboProgress(steps: FrameSign[]) {
+      list.querySelectorAll<HTMLElement>('.combos li').forEach((li) => {
+        const combo = COMBOS.find((c) => c.effect === li.dataset.effect)!;
+        const ok = steps.length > 0 && steps.every((s, i) => combo.steps[i] === s);
+        li.classList.toggle('live', ok);
+        li.querySelectorAll<HTMLElement>('span').forEach((sp) =>
+          sp.classList.toggle('hit', ok && Number(sp.dataset.i) < steps.length),
+        );
+      });
+    },
+    onToggleList: (cb: (on: boolean) => void = () => {}) =>
+      toggle('list', '', '', (v) => {
+        list.hidden = !v;
+        cb(v);
+      }),
+    /** Meeting mode hides everything but the picture (errors and the capture countdown still show). */
+    setMeetingMode(on: boolean) {
+      document.body.classList.toggle('meeting', on);
+      clearTimeout(hintTimer);
+      hint.hidden = !on;
+      if (on) hintTimer = window.setTimeout(() => (hint.hidden = true), 2500);
+    },
+    onToggleMeeting: (cb: () => void) => on('meeting', cb),
     onCaptureRoom: (cb: () => void) => on('capture', cb),
     onSwitchCamera: (cb: () => void) => on('switch', cb),
     onToggleSound: (cb: (on: boolean) => void) => toggle('sound', '🔊', '🔇', cb),

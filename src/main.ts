@@ -113,7 +113,16 @@ function onEvent(ev: MachineEvent, t: number) {
     sfx.poof();
     return;
   }
-  if (ev.type !== 'trigger') return; // seal events are shown by the HUD
+  if (ev.type === 'sealStart') {
+    sfx.shimmer();
+    return;
+  }
+  if (ev.type === 'sealFail') {
+    fx.smoke.spawn(w / 2, h * 0.15, Math.min(w, h) * 0.12); // a small fizzle under the seal strip
+    sfx.poof();
+    return;
+  }
+  if (ev.type !== 'trigger') return; // seal steps are shown by the HUD
   switch (ev.effect) {
     case 'sharingan':
     case 'rinnegan':
@@ -174,6 +183,8 @@ function frame(t: number) {
   const sign = classifyFrame(handResult);
   const out = machine.step(sign, t, fx.plate.has());
   hud.setSign(out.hold.sign === 'none' ? sign : out.hold.sign, out.hold.progress);
+  hud.setSeal(out.seal);
+  hud.setComboProgress(out.seal.steps);
   out.events.forEach((ev) => onEvent(ev, t));
   const { eye, body } = out.state;
 
@@ -218,6 +229,20 @@ hud.onToggleDebug((on) => {
   if (!on) hud.setFps(null);
 });
 hud.onToggleSound((on) => sfx.setEnabled(on));
+hud.onToggleList();
+
+// Meeting mode: hide the HUD so a screen capture (OBS Virtual Camera) shows only the picture.
+let meeting = false;
+function setMeeting(on: boolean) {
+  meeting = on;
+  hud.setMeetingMode(on);
+  window.jutsuDesktop?.setMeetingAspect(on);
+}
+hud.onToggleMeeting(() => setMeeting(!meeting));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'm' || e.key === 'M') setMeeting(!meeting);
+  else if (e.key === 'Escape' && meeting) setMeeting(false);
+});
 hud.onCaptureRoom(() => {
   if (!fx) return;
   hud.showToast('Step out of view…', 3000);
