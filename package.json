@@ -1,0 +1,29 @@
+{
+  "name": "jutsu-cam",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unofficial fan-made ninja hand-sign camera effects",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "fetch-models": "node scripts/fetch-models.mjs",
+    "copy-wasm": "node scripts/copy-wasm.mjs",
+    "predev": "npm run fetch-models && npm run copy-wasm",
+    "dev": "vite",
+    "dev:phone": "npm run predev && vite --host --mode phone",
+    "prebuild": "npm run fetch-models && npm run copy-wasm",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
