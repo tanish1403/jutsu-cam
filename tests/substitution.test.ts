@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { substitutionPhase } from '../src/render/effects/substitutionPhase';
 
-test('first second shows the log with no offset', () => {
-  expect(substitutionPhase(0)).toEqual({ phase: 'log', offsetX: 0 });
-  expect(substitutionPhase(999).phase).toBe('log');
+test('first second shows the decoy with no offset', () => {
+  expect(substitutionPhase(0)).toEqual({ phase: 'decoy', offsetX: 0 });
+  expect(substitutionPhase(999).phase).toBe('decoy');
 });
 
 test('return phase starts a quarter screen away and eases back', () => {

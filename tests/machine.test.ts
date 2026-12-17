@@ -21,11 +21,11 @@ const triggers = (events: MachineEvent[]) =>
   events.filter((e) => e.type === 'trigger').map((e) => (e as { effect: string }).effect);
 
 describe('createMachine', () => {
-  test('two held for 500 ms triggers sharingan exactly once', () => {
+  test('two held for 500 ms triggers ember eyes exactly once', () => {
     const m = createMachine();
     const { events, last } = run(m, 'two', 0, 500);
-    expect(triggers(events)).toEqual(['sharingan']);
-    expect(last.state.eye).toBe('sharingan');
+    expect(triggers(events)).toEqual(['ember']);
+    expect(last.state.eye).toBe('ember');
   });
 
   test('two held for only 400 ms does not trigger', () => {
@@ -40,7 +40,7 @@ describe('createMachine', () => {
     const a = run(m, 'two', 0, 300);
     const b = run(m, 'none', 333, 399);
     const c = run(m, 'two', 400, 650);
-    expect(triggers([...a.events, ...b.events, ...c.events])).toEqual(['sharingan']);
+    expect(triggers([...a.events, ...b.events, ...c.events])).toEqual(['ember']);
   });
 
   test('a 200 ms dropout resets the hold', () => {
@@ -55,7 +55,7 @@ describe('createMachine', () => {
     const m = createMachine();
     run(m, 'two', 0, 500);
     const { last } = run(m, 'three', 1500, 2000);
-    expect(last.state.eye).toBe('rinnegan');
+    expect(last.state.eye).toBe('storm');
   });
 
   test('twoBoth turns clones on and keeps the eye mode', () => {
@@ -63,7 +63,7 @@ describe('createMachine', () => {
     run(m, 'two', 0, 500);
     const { events, last } = run(m, 'twoBoth', 1500, 2000);
     expect(triggers(events)).toEqual(['clones']);
-    expect(last.state).toEqual({ eye: 'sharingan', body: 'clones' });
+    expect(last.state).toEqual({ eye: 'ember', body: 'clones' });
   });
 
   test('a body sign without a room plate asks for one and changes nothing', () => {
@@ -80,7 +80,7 @@ describe('createMachine', () => {
     const during = run(m, 'three', 533, 1400);
     expect(triggers(during.events)).toEqual([]);
     const after = run(m, 'three', 1433, 2100);
-    expect(triggers(after.events)).toEqual(['rinnegan']);
+    expect(triggers(after.events)).toEqual(['storm']);
   });
 
   test('fist held then open palm within 1 s fires substitution on that frame', () => {
@@ -123,7 +123,7 @@ describe('createMachine', () => {
     run(m, 'two', 0, 500);
     run(m, 'twoBoth', 1500, 2000);
     m.cancelBody();
-    expect(m.step('none', 3000, true).state).toEqual({ eye: 'sharingan', body: 'none' });
+    expect(m.step('none', 3000, true).state).toEqual({ eye: 'ember', body: 'none' });
   });
 
   test('reset returns to no modes', () => {
@@ -136,7 +136,7 @@ describe('createMachine', () => {
   test('a sign held for 3 s fires only once', () => {
     const m = createMachine();
     const { events } = run(m, 'two', 0, 3000);
-    expect(triggers(events)).toEqual(['sharingan']);
+    expect(triggers(events)).toEqual(['ember']);
   });
 
   test('a sign acts again after it was released (here: toggles off)', () => {
@@ -144,7 +144,7 @@ describe('createMachine', () => {
     run(m, 'two', 0, 1200);
     run(m, 'none', 1233, 1600);
     const { events } = run(m, 'two', 1633, 2200);
-    expect(events).toEqual([{ type: 'off', effect: 'sharingan' }]);
+    expect(events).toEqual([{ type: 'off', effect: 'ember' }]);
   });
 
   test('keeping the palm up after substitution does not cancel', () => {
@@ -155,7 +155,7 @@ describe('createMachine', () => {
     expect(triggers(sub.events)).toEqual(['substitution']);
     const { events, last } = run(m, 'open', 2133, 4500);
     expect(triggers(events)).toEqual([]);
-    expect(last.state.eye).toBe('sharingan');
+    expect(last.state.eye).toBe('ember');
   });
 
   test('holding a body sign without a plate prompts only once', () => {
@@ -164,12 +164,12 @@ describe('createMachine', () => {
     expect(events.filter((e) => e.type === 'needPlate')).toHaveLength(1);
   });
 
-  test('two again after release turns sharingan off', () => {
+  test('two again after release turns ember eyes off', () => {
     const m = createMachine();
     run(m, 'two', 0, 500);
     run(m, 'none', 533, 1600);
     const { events, last } = run(m, 'two', 1633, 2200);
-    expect(events).toContainEqual({ type: 'off', effect: 'sharingan' });
+    expect(events).toContainEqual({ type: 'off', effect: 'ember' });
     expect(last.state.eye).toBe('none');
   });
 
@@ -183,13 +183,13 @@ describe('createMachine', () => {
     expect(last.state.body).toBe('none');
   });
 
-  test('three while sharingan is on switches to rinnegan', () => {
+  test('three while ember eyes is on switches to storm eyes', () => {
     const m = createMachine();
     run(m, 'two', 0, 500);
     const { events, last } = run(m, 'three', 1600, 2200);
-    expect(triggers(events)).toEqual(['rinnegan']);
+    expect(triggers(events)).toEqual(['storm']);
     expect(events.some((e) => e.type === 'off')).toBe(false);
-    expect(last.state.eye).toBe('rinnegan');
+    expect(last.state.eye).toBe('storm');
   });
 
   test('both palms held do not cancel', () => {
@@ -197,7 +197,7 @@ describe('createMachine', () => {
     run(m, 'two', 0, 500);
     const { events, last } = run(m, 'openBoth', 1600, 2600);
     expect(triggers(events)).not.toContain('cancel');
-    expect(last.state.eye).toBe('sharingan');
+    expect(last.state.eye).toBe('ember');
   });
 
   describe('seal mode', () => {
@@ -209,7 +209,7 @@ describe('createMachine', () => {
       ...run(m, 'none', t0 + 333, t0 + 500, plate).events,
     ];
 
-    test('the fireball combo fires fireball and ends the seal', () => {
+    test('the fire breath combo fires fire breath and ends the seal', () => {
       const m = createMachine();
       const s = seal(m, 0);
       expect(s.events).toContainEqual({ type: 'sealStart' });
@@ -220,13 +220,13 @@ describe('createMachine', () => {
 
     test('combo steps do not toggle an eye mode', () => {
       const m = createMachine();
-      run(m, 'two', 0, 500); // sharingan on
+      run(m, 'two', 0, 500); // ember eyes on
       run(m, 'none', 533, 1600);
       seal(m, 1633);
       const ev = [...stepSign(m, 'three', 2166), ...stepSign(m, 'two', 2700), ...stepSign(m, 'one', 3233)];
-      expect(triggers(ev)).toEqual(['amaterasu']);
+      expect(triggers(ev)).toEqual(['shadowFlame']);
       expect(ev.some((e) => e.type === 'off')).toBe(false);
-      expect(m.step('none', 3800, true).state).toEqual({ eye: 'sharingan', body: 'amaterasu' });
+      expect(m.step('none', 3800, true).state).toEqual({ eye: 'ember', body: 'shadowFlame' });
     });
 
     test('an abandoned seal fizzles once, then single signs work again', () => {
@@ -235,7 +235,7 @@ describe('createMachine', () => {
       const idle = run(m, 'none', 533, 5500);
       expect(idle.events.filter((e) => e.type === 'sealFail')).toHaveLength(1);
       const after = run(m, 'two', 5600, 6100);
-      expect(triggers(after.events)).toEqual(['sharingan']);
+      expect(triggers(after.events)).toEqual(['ember']);
     });
 
     test('a long-held sign counts as one step', () => {
@@ -246,7 +246,7 @@ describe('createMachine', () => {
       expect(events.some((e) => e.type === 'sealFail')).toBe(false);
     });
 
-    test('the crow combo without a plate asks for one and changes nothing', () => {
+    test('the raven combo without a plate asks for one and changes nothing', () => {
       const m = createMachine();
       seal(m, 0, false);
       const ev = [...stepSign(m, 'two', 533, false), ...stepSign(m, 'one', 1066, false), ...stepSign(m, 'fist', 1600, false)];
@@ -264,7 +264,7 @@ describe('createMachine', () => {
       expect(ev).toContainEqual({ type: 'sealFail' });
     });
 
-    test('the amaterasu combo again turns it off', () => {
+    test('the shadow flame combo again turns it off', () => {
       const m = createMachine();
       seal(m, 0);
       stepSign(m, 'three', 533);
@@ -273,7 +273,7 @@ describe('createMachine', () => {
       run(m, 'none', 2133, 3200);
       seal(m, 3233);
       const ev = [...stepSign(m, 'three', 3766), ...stepSign(m, 'two', 4300), ...stepSign(m, 'one', 4833)];
-      expect(ev).toContainEqual({ type: 'off', effect: 'amaterasu' });
+      expect(ev).toContainEqual({ type: 'off', effect: 'shadowFlame' });
     });
   });
 

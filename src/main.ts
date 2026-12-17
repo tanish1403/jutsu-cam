@@ -124,8 +124,8 @@ function onEvent(ev: MachineEvent, t: number) {
   }
   if (ev.type !== 'trigger') return; // seal steps are shown by the HUD
   switch (ev.effect) {
-    case 'sharingan':
-    case 'rinnegan':
+    case 'ember':
+    case 'storm':
       sfx.shimmer();
       break;
     case 'invisible':

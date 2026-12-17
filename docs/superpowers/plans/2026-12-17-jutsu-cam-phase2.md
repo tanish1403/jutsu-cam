@@ -334,3 +334,13 @@ README.md                          combos table, OBS guide
 - [ ] **Step 2:** Run `npm run dist:win`. Expected: both `.exe` files are built, with no `node_modules` in the asar.
 - [ ] **Step 3:** Run `npx vitest run`. Expected: all pass.
 - [ ] **Step 4:** Commit: "Phase 2 docs".
+
+---
+
+## Amendment (during execution): original names
+
+The spec's §9 renames the effects. In Tasks 4–8, read:
+- `crows` / `createCrows` / `crowTimeline` / `drawCrowFrames` / `maxCrows` / `sfx.flutter` → `ravens` / `createRavens` / `ravenTimeline` / `drawRavenFrames` / `maxRavens` / `sfx.flutter`
+- `amaterasu` / `createAmaterasu` / `uAmaterasu` → `shadowFlame` / `createShadowFlame` / `uShadowFlame`. Colours: violet-indigo outer flame (`#2a0a4a`) with a hot magenta core (`#ff3cac`), normal blending.
+- `kamui` / `createKamui` / `kamuiTimeline` / `uKamui*` → `vortex` / `createVortex` / `vortexTimeline` / `uVortex*`. Add a teal rim (`#3ff2d0`) to the ring.
+- Fireball keeps the `fireball` id; its display name is Fire Breath.

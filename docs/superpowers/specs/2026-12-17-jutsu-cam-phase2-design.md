@@ -91,3 +91,20 @@ The user wants more to play with, and wants to use the effects in video calls.
 - The crow sprite drawing.
 - The flame shader details.
 - The panel styling.
+
+## 9. Amendment: original designs (during the build)
+
+The app draws every effect itself, so it uses original designs instead of copying the anime's signature looks. The behaviour, signs, timings and combos above are unchanged; only names and looks change.
+
+| Was | Now | Look |
+|---|---|---|
+| Sharingan | **Ember Eyes** (`ember`) | Molten-gold iris, turning six-ray starburst, sparks, slit pupil |
+| Rinnegan | **Storm Eyes** (`storm`) | Icy blue iris with lightning arcs, flickering electric rim |
+| Shadow Clones | **Echo Clones** (`clones`) | Unchanged |
+| Substitution (log) | **Swap** (`substitution`) | A wooden crate is the decoy |
+| Fireball | **Fire Breath** (`fireball`) | As specified |
+| Crow Genjutsu | **Raven Scatter** (`ravens`) | Original procedural ravens |
+| Amaterasu | **Shadow Flame** (`shadowFlame`) | Violet-indigo flames with a hot magenta core, not black fire |
+| Kamui | **Vortex Step** (`vortex`) | Teal-edged swirl with drifting light motes |
+
+The README drops the franchise references and describes the app as inspired by ninja anime.

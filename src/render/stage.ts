@@ -10,7 +10,7 @@ export type Stage = ReturnType<typeof createStage>;
 /**
  * Two layers:
  *  - the composite layer: a full-screen shader drawing the camera image (and, later, body effects);
- *  - the overlay layer: meshes in screen pixels (y down) for eyes, smoke, the log, etc.
+ *  - the overlay layer: meshes in screen pixels (y down) for eyes, smoke, the decoy crate, etc.
  */
 export function createStage(canvas: HTMLCanvasElement, video: HTMLVideoElement, mirrored: boolean) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, alpha: false });

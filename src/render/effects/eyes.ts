@@ -4,8 +4,8 @@ import { createSmoother, type Eyes } from '../../tracking/face';
 import type { EyeMode } from '../../types';
 import type { Stage } from '../stage';
 import vert from '../shaders/iris.vert.glsl?raw';
-import sharinganFrag from '../shaders/sharingan.frag.glsl?raw';
-import rinneganFrag from '../shaders/rinnegan.frag.glsl?raw';
+import emberFrag from '../shaders/ember.frag.glsl?raw';
+import stormFrag from '../shaders/storm.frag.glsl?raw';
 
 const CONTOUR_PTS = 16;
 const INTRO_MS = 600;
@@ -27,7 +27,7 @@ export function createEyes(stage: Stage) {
       stencilFunc: THREE.EqualStencilFunc,
       stencilZPass: THREE.KeepStencilOp,
     });
-  const materials = { sharingan: mat(sharinganFrag), rinnegan: mat(rinneganFrag) };
+  const materials = { ember: mat(emberFrag), storm: mat(stormFrag) };
 
   const lidMat = new THREE.MeshBasicMaterial({
     colorWrite: false,
@@ -50,7 +50,7 @@ export function createEyes(stage: Stage) {
     const lid = new THREE.Mesh(geo, lidMat);
     lid.renderOrder = 10;
     lid.frustumCulled = false;
-    const iris = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), materials.sharingan);
+    const iris = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), materials.ember);
     iris.renderOrder = 11;
     stage.scene.add(lid, iris);
     return { lid, iris };

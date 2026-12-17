@@ -19,7 +19,7 @@ export const DEFAULT_CONFIG: MachineConfig = {
 };
 
 const STEP_SIGNS: ReadonlySet<FrameSign> = new Set(['one', 'two', 'three', 'fist']);
-const PLATE_EFFECTS: ReadonlySet<EffectName> = new Set(['invisible', 'clones', 'substitution', 'crows', 'kamui']);
+const PLATE_EFFECTS: ReadonlySet<EffectName> = new Set(['invisible', 'clones', 'substitution', 'ravens', 'vortex']);
 
 /**
  * Turns a stream of per-frame signs into effect triggers.
@@ -77,7 +77,7 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
   /** Applies an effect (or asks for a room plate) and starts the cooldown. */
   function fire(effect: EffectName, t: number, hasPlate: boolean, events: MachineEvent[], blockSign: FrameSign = holdSign) {
     const needsPlate = PLATE_EFFECTS.has(effect);
-    const slot = effect === 'sharingan' || effect === 'rinnegan' ? 'eye' : effect === 'invisible' || effect === 'clones' || effect === 'amaterasu' ? 'body' : null;
+    const slot = effect === 'ember' || effect === 'storm' ? 'eye' : effect === 'invisible' || effect === 'clones' || effect === 'shadowFlame' ? 'body' : null;
     if (slot && state[slot] === effect) {
       // Toggle: the sign of an active mode turns it off (never needs the plate).
       events.push({ type: 'off', effect });
@@ -86,8 +86,8 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
       events.push({ type: 'needPlate' });
     } else {
       events.push({ type: 'trigger', effect });
-      if (effect === 'sharingan' || effect === 'rinnegan') state = { ...state, eye: effect };
-      else if (effect === 'invisible' || effect === 'clones' || effect === 'amaterasu') state = { ...state, body: effect };
+      if (effect === 'ember' || effect === 'storm') state = { ...state, eye: effect };
+      else if (effect === 'invisible' || effect === 'clones' || effect === 'shadowFlame') state = { ...state, body: effect };
       else if (effect === 'cancel') state = { eye: 'none', body: 'none' };
     }
     blocked = effect === 'substitution' ? 'open' : blockSign;
@@ -98,8 +98,8 @@ export function createMachine(cfg: Partial<MachineConfig> = {}) {
   }
 
   const SIGN_EFFECT: Partial<Record<FrameSign, EffectName>> = {
-    two: 'sharingan',
-    three: 'rinnegan',
+    two: 'ember',
+    three: 'storm',
     one: 'invisible',
     twoBoth: 'clones',
     open: 'cancel',

@@ -15,11 +15,11 @@ const LABELS: Record<FrameSign, string> = {
 const EMOJI: Partial<Record<FrameSign, string>> = { one: '☝️', two: '✌️', three: '🤟', fist: '✊' };
 
 const SINGLE_SIGNS: [string, string][] = [
-  ['✌️', 'Sharingan (again: off)'],
-  ['🤟', 'Rinnegan (again: off)'],
+  ['✌️', 'Ember Eyes (again: off)'],
+  ['🤟', 'Storm Eyes (again: off)'],
   ['☝️', 'Invisibility (again: off) 📷'],
-  ['✌️✌️', 'Shadow Clones (again: off) 📷'],
-  ['✊ → 🖐', 'Substitution 📷'],
+  ['✌️✌️', 'Echo Clones (again: off) 📷'],
+  ['✊ → 🖐', 'Swap with a crate 📷'],
   ['🖐', 'Cancel everything'],
   ['🙌', 'Start a seal (4 s)'],
 ];

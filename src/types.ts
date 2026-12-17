@@ -2,20 +2,20 @@ export type Pt = { x: number; y: number; z?: number }; // normalised 0..1 video 
 export type HandInput = { landmarks: Pt[]; handedness: 'Left' | 'Right' };
 export type HandSign = 'none' | 'one' | 'two' | 'three' | 'fist' | 'open' | 'other';
 export type FrameSign = 'none' | 'one' | 'two' | 'three' | 'twoBoth' | 'fist' | 'open' | 'openBoth';
-export type EyeMode = 'none' | 'sharingan' | 'rinnegan';
-export type BodyMode = 'none' | 'invisible' | 'clones' | 'amaterasu';
+export type EyeMode = 'none' | 'ember' | 'storm';
+export type BodyMode = 'none' | 'invisible' | 'clones' | 'shadowFlame';
 export type ModeState = { eye: EyeMode; body: BodyMode };
 export type EffectName =
-  | 'sharingan'
-  | 'rinnegan'
+  | 'ember'
+  | 'storm'
   | 'invisible'
   | 'clones'
   | 'substitution'
   | 'cancel'
   | 'fireball'
-  | 'crows'
-  | 'amaterasu'
-  | 'kamui';
+  | 'ravens'
+  | 'shadowFlame'
+  | 'vortex';
 export type MachineEvent =
   | { type: 'trigger'; effect: EffectName }
   | { type: 'off'; effect: EffectName } // a toggle was switched off by its own sign

@@ -1,28 +1,59 @@
 # Jutsu Cam
 
-Make ninja hand signs at your camera and watch live anime-style effects: glowing eyes, shadow clones, invisibility and the substitution jutsu. Runs on Windows and Android, entirely on your device. No video ever leaves it.
+Make ninja-style hand signs at your camera and watch live effects: glowing eyes, echo clones, invisibility, fire breath and more. Runs on Windows and Android, entirely on your device. No video ever leaves it.
 
-> **Unofficial fan project.** Not affiliated with or endorsed by the creators or publishers of *Naruto*. Non-commercial, made for fun. All artwork and sounds are generated in code.
+> A just-for-fun project inspired by ninja anime. Every effect, sound and drawing is an original design generated in code.
 
 ## Signs
 
-Hold a sign for **half a second**. The ring in the top-left fills up while you hold it.
+Hold a sign for **half a second**. The ring in the top-left fills up while you hold it. Show the sign of an effect that's already on to **turn it off**.
 
 | Sign | Effect |
 |---|---|
-| ✌️ Two fingers (index + middle), one hand | **Sharingan**: red eyes with spinning tomoe |
-| 🤟 Three fingers (index + middle + ring), one hand | **Rinnegan**: purple ripple eyes |
-| ☝️ One finger (index) | **Invisibility**: you fade into a shimmering outline |
-| ✌️ Two fingers on **both** hands | **Shadow Clones**: copies of you appear beside you |
-| ✊ Fist, then 🖐 open palm within 1 second | **Substitution**: poof, a log appears, and you reappear to the side |
+| ✌️ Two fingers (index + middle), one hand | **Ember Eyes**: molten-gold eyes with a slit pupil |
+| 🤟 Three fingers (index + middle + ring), one hand | **Storm Eyes**: icy blue eyes crackling with lightning |
+| ☝️ One finger (index) | **Invisibility** 📷: you fade into a shimmering outline |
+| ✌️ Two fingers on **both** hands | **Echo Clones** 📷: copies of you appear beside you |
+| ✊ Fist, then 🖐 open palm within 1 second | **Swap** 📷: poof, a wooden crate takes your place, and you reappear to the side |
 | 🖐 Open palm on its own | **Cancel**: clears all effects |
+| 🙌 Both palms open | **Start a seal** (see below) |
 
-Invisibility, clones and substitution need a photo of the empty room first. Press **📷 Capture room**, step out of view during the 3-2-1 countdown, then step back in.
+## Seals
+
+Show 🙌 both palms for half a second to start a seal. You then have **4 seconds** to make three signs, holding each briefly. While a seal is open, single signs don't trigger their own effects. A wrong sign, or running out of time, ends the seal with a small puff.
+
+| Seal | Jutsu |
+|---|---|
+| ✊ → ✌️ → 🤟 | **Fire Breath**: fire streams from your mouth for 3 seconds |
+| ✌️ → ☝️ → ✊ | **Raven Scatter** 📷: you burst into a flock of ravens, then they fly back and you reappear |
+| 🤟 → ✌️ → ☝️ | **Shadow Flame**: violet flames burn along your outline (do the seal again to put them out) |
+| ☝️ → ✊ → ☝️ | **Vortex Step** 📷: a swirling vortex pulls you in, then returns you |
+
+Press **☰** to see every sign and seal on screen. It lights up each step as you make it.
+
+📷 These need a photo of the empty room first. Press **📷 Capture room**, step out of view during the 3-2-1 countdown, then step back in.
 
 Tips:
 - Use good, even lighting.
 - Keep your hand fully in the frame, palm facing the camera.
 - Turn on 🐞 to see the tracking points and frame rate.
+
+## Use it in Zoom, Meet, Teams or WhatsApp (Windows)
+
+Jutsu Cam can't appear as a webcam by itself, but the free OBS Studio can pass it on:
+
+1. Install [OBS Studio](https://obsproject.com/) (free).
+2. Open Jutsu Cam and close any other app that's using your webcam.
+3. In OBS, add a source: **+** → **Window Capture** → pick `[Jutsu Cam.exe]: Jutsu Cam`.
+4. Right-click the source → **Transform** → **Fit to screen**.
+5. Click **Start Virtual Camera** in OBS.
+6. In Zoom, WhatsApp or your call app, open the video settings and pick **OBS Virtual Camera**.
+7. In Jutsu Cam, press **🎥** (or the **M** key) for **Meeting mode**. It hides the buttons and labels and keeps the window at 16:9, so the call only shows you and the effects. Press **M** or **Esc** to leave it.
+
+Notes:
+- Jutsu Cam uses your real webcam and the call app uses OBS's, so they don't fight over the camera.
+- When Jutsu Cam is closed, the OBS camera shows nothing. Switch the call back to your real webcam.
+- On Android this isn't possible: phones don't let one app replace the camera for other apps.
 
 ## Download and install
 
