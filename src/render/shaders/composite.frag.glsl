@@ -31,7 +31,18 @@ uniform float uHide;       // 0..1: replace the user with the empty room (swap, 
 uniform float uSubShow;    // 0..1: draw the user's cut-out shifted by uSubShift
 uniform float uSubShift;   // fraction of screen width
 
+// Shadow Flame
+uniform float uShadowFlame; // strength 0..1
+
 varying vec2 vUv;
+
+float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 vec4 vid(sampler2D t, vec2 uvTop) { return texture2D(t, vec2(uvTop.x, 1.0 - uvTop.y)); }
 float msk(vec2 uvTop) { return texture2D(uMask, uvTop).r; }
@@ -78,6 +89,31 @@ void main() {
     float edge = smoothstep(0.12, 0.45, raw) * (1.0 - smoothstep(0.55, 0.9, raw));
     inv += vec3(0.55, 0.85, 1.0) * edge * (0.3 + 0.2 * sin(uTime * 6.0 + uv.y * 30.0));
     col = mix(col, mix(col, inv, max(m0, edge)), uInvis);
+  }
+
+  if (uShadowFlame > 0.001) {
+    // A pixel just outside the user is inside a flame tongue if the user is a short, noisy distance below it
+    // (flames rise), or beside it (flames hug the sides). Tongues scroll upward over time.
+    // n1 picks tall and short tongues along the outline (changing over time); n2 adds flicker.
+    float n1 = vnoise(vec2(uv.x * 22.0 + uv.y * 6.0, uTime * 1.6));
+    float n2 = vnoise(vec2(uv.x * 50.0, uv.y * 30.0 + uTime * 6.0));
+    float reach = 0.11 * (0.12 + 1.1 * n1 * n1 + 0.25 * n2);
+    float sway = (n2 - 0.5) * 0.012;
+    float f = 0.0;
+    for (int i = 1; i <= 4; i++) {
+      float k = float(i) / 4.0;
+      float below = smoothstep(0.4, 0.6, msk(uv + vec2(sway, reach * k)));
+      float beside = max(smoothstep(0.4, 0.6, msk(uv + vec2(reach * k * 0.45, reach * k * 0.2))),
+                         smoothstep(0.4, 0.6, msk(uv - vec2(reach * k * 0.45, -reach * k * 0.2))));
+      f = max(f, max(below, beside * 0.8) * (1.0 - 0.65 * (k - 0.25)));
+    }
+    float core = smoothstep(0.4, 0.6, msk(uv + vec2(sway, reach * 0.22)));     // hot band right at the outline
+    float flame = f * (1.0 - m0);
+    vec3 fc = mix(vec3(0.165, 0.04, 0.29), vec3(1.0, 0.235, 0.675), core * 0.85); // #2a0a4a → #ff3cac
+    col = mix(col, fc, clamp(flame * 1.15, 0.0, 1.0) * uShadowFlame);
+    // A faint violet rim just inside the outline ties the flames to the body.
+    float rim = smoothstep(0.35, 0.6, raw) * (1.0 - smoothstep(0.6, 0.9, raw));
+    col += vec3(0.5, 0.1, 0.7) * rim * 0.35 * uShadowFlame;
   }
 
   if (uHide > 0.001) col = mix(col, vid(uPlate, uv).rgb, m0 * uHide);

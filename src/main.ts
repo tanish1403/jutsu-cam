@@ -10,6 +10,7 @@ import { createFireball } from './render/effects/fireball';
 import { mouthPoint } from './render/effects/fireballPhase';
 import { createInvisibility } from './render/effects/invisibility';
 import { createRavens } from './render/effects/ravens';
+import { createShadowFlame } from './render/effects/shadowFlame';
 import { createSmoke } from './render/effects/smoke';
 import { createSubstitution } from './render/effects/substitution';
 import { createMaskTexture } from './render/maskTexture';
@@ -61,6 +62,7 @@ function createEffects(s: Stage) {
     substitution: createSubstitution(s, smoke),
     fireball: createFireball(s),
     ravens: createRavens(s, smoke),
+    shadowFlame: createShadowFlame(s),
   };
 }
 
@@ -148,6 +150,9 @@ function onEvent(ev: MachineEvent, t: number) {
         fx!.substitution.start(box, cx < w / 2 ? 1 : -1, t);
       });
       break;
+    case 'shadowFlame':
+      sfx.roar(1200);
+      break;
     case 'ravens':
       startAtUser(t, (box) => {
         fx!.ravens.start(box, t);
@@ -229,7 +234,8 @@ function frame(t: number) {
   const oneShotActive = fx.substitution.active() || fx.ravens.active();
   fx.invisibility.setActive(body === 'invisible' && !!segmenter.value && !oneShotActive);
   fx.clones.setActive(body === 'clones' && !!segmenter.value && !oneShotActive, maxClones());
-  const needMask = body !== 'none' || fx.invisibility.active() || oneShotActive;
+  fx.shadowFlame.setActive(body === 'shadowFlame' && !!segmenter.value && !oneShotActive);
+  const needMask = body !== 'none' || fx.invisibility.active() || fx.shadowFlame.active() || oneShotActive;
   if (needMask) {
     ensure(segmenter, 'body tracking', (v) => createSegmenter(v, segWidth()));
     if (segmenter.value && newFrame) {
@@ -242,6 +248,7 @@ function frame(t: number) {
   }
   stage.composite.uniforms.uPlate.value = fx.plate.texture();
   fx.invisibility.update(t);
+  fx.shadowFlame.update(t);
   fx.clones.update(t);
   fx.substitution.update(t);
   fx.ravens.update(t);
