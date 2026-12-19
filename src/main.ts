@@ -1,8 +1,10 @@
 import './style.css';
 import { sfx } from './audio/sfx';
 import { cameraErrorMessage, startCamera, stopCamera, type Facing } from './camera/camera';
-import { classifyFrame, classifySealStep } from './gestures/classify';
+import { ACTION_INFO, defaultAction, resolveAction, type EyeSpot } from './gestures/resolve';
+import { buildRecording, conflictWith, loadStore, type Action, type SignStore } from './gestures/signModel';
 import { TUTORIAL, tutorialNext } from './ui/tutorialSteps';
+import { createRecorder } from './ui/recorder';
 import { createMachine } from './gestures/machine';
 import { maxClones, segWidth } from './platform';
 import { createClones } from './render/effects/clones';
@@ -23,7 +25,7 @@ import { createHands } from './tracking/hands';
 import { createSegmenter, maskBBox, type BBox, type Mask } from './tracking/segment';
 import { loadVision, type Vision } from './tracking/vision';
 import { createHud } from './ui/hud';
-import type { HandInput, MachineEvent, Pt } from './types';
+import type { BodyMode, HandInput, MachineEvent, Pt } from './types';
 import { createSizeWatcher, singleFlight } from './util/flow';
 import { createDoubleTap } from './util/doubleTap';
 import { createExclusive } from './util/exclusive';
@@ -51,6 +53,32 @@ let fpsAvg = 0;
 let handResult: HandInput[] = [];
 let faceResult: Pt[] | null = null;
 let maskResult: Mask | null = null;
+let prevBody: BodyMode = 'none';
+let machineEye: import('./types').EyeMode = 'none';
+/** Where the eyes were last seen (normalised), kept for 1 s: the face tracker often loses the face under a covering hand. */
+let lastEyes: (EyeSpot & { t: number }) | null = null;
+const EYES_MEMORY_MS = 1000;
+
+// The user's own recorded signs.
+const SIGNS_KEY = 'jutsuCam.customSigns';
+const readSigns = () => {
+  try {
+    return loadStore(localStorage.getItem(SIGNS_KEY));
+  } catch {
+    return loadStore(null);
+  }
+};
+let store: SignStore = readSigns();
+function saveSigns() {
+  try {
+    localStorage.setItem(SIGNS_KEY, JSON.stringify(store));
+  } catch {
+    hud.showToast('Couldn’t save your signs on this device.', 3000);
+  }
+  renderSigns();
+}
+const recorder = createRecorder();
+let recHideTimer = 0;
 
 function createEffects(s: Stage) {
   const maskTex = createMaskTexture();
@@ -91,6 +119,11 @@ const boot = singleFlight(async () => {
     hud.showToast('Loading hand tracking…', 0);
     vision = await loadVision();
     hands = await createHands(vision);
+    // Load face tracking quietly in the background so eyes and Fire Breath start without a wait.
+    if (!face.value && !face.loading) {
+      face.loading = true;
+      createFace(vision).then((m) => (face.value = m));
+    }
     hud.showToast('Ready! Hold a sign for half a second.', 2500);
   }
 });
@@ -98,6 +131,7 @@ const boot = singleFlight(async () => {
 /** The camera image changed (switched camera, or rotated): the captured room no longer lines up. */
 function cameraChanged() {
   machine.cancelBody();
+  prevBody = 'none';
   fx?.plate.clear();
   fx?.substitution.cancel();
   fx?.fireball.cancel();
@@ -124,42 +158,23 @@ function onEvent(ev: MachineEvent, t: number) {
     return;
   }
   if (ev.type === 'off') {
-    fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.2);
-    sfx.poof();
-    return;
+    if (ev.effect === 'eyes' || ev.effect === 'moon') sfx.poof();
+    else if (ev.effect !== 'swap') {
+      fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.2);
+      sfx.poof();
+    }
+    return; // Swap's slide back is handled where the body mode changes
   }
-  if (ev.type === 'sealStart') {
-    sfx.shimmer();
-    ensure(face, 'face tracking', createFace); // Fire Breath needs it; load it before the combo ends
-    return;
-  }
-  if (ev.type === 'sealMiss') {
-    hud.flashSealMiss();
-    return;
-  }
-  if (ev.type === 'sealFail') {
-    fx.smoke.spawn(w / 2, h * 0.15, Math.min(w, h) * 0.12); // a small fizzle under the seal strip
-    sfx.poof();
-    return;
-  }
-  if (ev.type !== 'trigger') return; // seal steps are shown by the HUD
+  if (ev.type !== 'trigger') return; // eyeStage: the trigger already played its sound
   switch (ev.effect) {
-    case 'ember':
-    case 'storm':
-      sfx.shimmer();
-      break;
+    case 'eyes':
+    case 'moon':
     case 'invisible':
       sfx.shimmer();
       break;
     case 'clones':
       for (const dx of fx.clones.positions()) fx.smoke.spawn(w * (0.5 + dx), h * 0.55, Math.min(w, h) * 0.3);
       sfx.poof();
-      break;
-    case 'substitution':
-      startAtUser(t, 'substitution', (box) => {
-        const cx = stage!.toScreen({ x: box.x + box.w / 2, y: 0 }).x;
-        fx!.substitution.start(box, cx < w / 2 ? 1 : -1, t);
-      });
       break;
     case 'shadowFlame':
       sfx.roar(1200);
@@ -183,12 +198,29 @@ function onEvent(ev: MachineEvent, t: number) {
       fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.35);
       sfx.poof();
       break;
+    // swap starts where the body mode changes (see followSwap)
   }
 }
 
+/** Keeps the Swap crate in step with the body mode: on → find the user and swap; off → slide back in. */
+function followSwap(body: BodyMode, t: number) {
+  if (!fx || !stage) return;
+  if (body === 'swap' && prevBody !== 'swap') {
+    const w = stage.size().w;
+    const ok = startAtUser(t, 'substitution', (box) => {
+      const cx = stage!.toScreen({ x: box.x + box.w / 2, y: 0 }).x;
+      fx!.substitution.start(box, cx < w / 2 ? 1 : -1, t);
+    });
+    if (!ok) machine.cancelBody();
+  } else if (body !== 'swap' && prevBody === 'swap' && fx.substitution.active()) {
+    fx.substitution.end(t);
+  }
+  prevBody = body === 'swap' && !fx.substitution.active() ? 'none' : body;
+}
+
 /** Finds where the user is right now and starts a one-shot body effect there. */
-function startAtUser(t: number, kind: 'substitution' | 'ravens' | 'vortex', begin: (box: BBox) => void) {
-  if (!stage || !fx) return;
+function startAtUser(t: number, kind: 'substitution' | 'ravens' | 'vortex', begin: (box: BBox) => void): boolean {
+  if (!stage || !fx) return false;
   const { w, h } = stage.size();
   if (segmenter.value && video) {
     maskResult = segmenter.value.segment(video, t); // each model keeps its own increasing clock
@@ -204,10 +236,59 @@ function startAtUser(t: number, kind: 'substitution' | 'ravens' | 'vortex', begi
     // Nobody found (or body tracking still loading): just a puff of smoke.
     fx.smoke.spawn(w / 2, h / 2, Math.min(w, h) * 0.35);
     sfx.poof();
-    return;
+    return false;
   }
   begin(box);
+  return true;
 }
+
+// Recording your own sign (☰ list → Record).
+function renderSigns() {
+  hud.renderSigns(store, startRecording, (a) => {
+    delete store.signs[a];
+    saveSigns();
+  });
+}
+function startRecording(a: Action) {
+  if (!hands) {
+    hud.showToast('Hand tracking is still loading…', 2000);
+    return;
+  }
+  clearTimeout(recHideTimer);
+  recorder.start(a, performance.now());
+}
+function finishRecording(a: Action, frames: HandInput[][]) {
+  const rec = buildRecording(frames);
+  if (!rec) return;
+  const defaultOf = (hs: HandInput[]) => {
+    const d = defaultAction(hs);
+    return d && !store.signs[d] ? d : null;
+  };
+  const save = () => {
+    store = { version: 1, signs: { ...store.signs, [a]: rec } };
+    saveSigns();
+    hud.setRecording(`Saved! Show your sign to use ${ACTION_INFO[a].name}.`, 1);
+    recHideTimer = window.setTimeout(() => hud.setRecording(null), 3000);
+  };
+  const clash = conflictWith(store, a, rec, frames, defaultOf);
+  if (!clash) return save();
+  hud.askConflict(ACTION_INFO[clash].name).then((yes) => (yes ? save() : startRecording(a)));
+}
+function showRecorder(t: number) {
+  const r = recorder.step(handResult, t);
+  if (r.phase === 'countdown') hud.setRecording(`Get ready to show your sign for ${ACTION_INFO[r.action!].name}… ${r.countdown}`, 0);
+  else if (r.phase === 'recording') hud.setRecording('Hold your sign steady…', r.progress);
+  else if (r.phase === 'failed') {
+    hud.setRecording('No hand seen — try again.', 0);
+    recHideTimer = window.setTimeout(() => hud.setRecording(null), 3000);
+  } else if (r.phase === 'done') finishRecording(r.action!, r.frames!);
+}
+renderSigns();
+hud.onResetAll(() => {
+  store = { version: 1, signs: {} };
+  saveSigns();
+  hud.showToast('All signs are back to the defaults.', 2500);
+});
 
 // Guided tutorial: shown on first run, replayed with ❓.
 const TUTORIAL_KEY = 'jutsuCam.tutorialDone';
@@ -257,16 +338,22 @@ function frame(t: number) {
   const vsNow = stage.videoSize();
   if (videoSizeWatch.changed(vsNow.w, vsNow.h)) cameraChanged();
 
-  const sign = classifyFrame(handResult);
-  const out = machine.step(sign, t, fx.plate.has(), classifySealStep(handResult));
-  hud.setSign(out.hold.sign === 'none' ? sign : out.hold.sign, out.hold.progress);
-  hud.setSeal(out.seal);
-  hud.setComboProgress(out.seal.steps);
+  // While recording a sign, jutsu don't fire.
+  const recording = recorder.active();
+  if (recording) showRecorder(t);
+  const eyesOn = machineEye !== 'none';
+  const spot = lastEyes && t - lastEyes.t < EYES_MEMORY_MS ? lastEyes : null;
+  const action = recording ? null : resolveAction(handResult, store, eyesOn, spot);
+  const out = machine.step(action, t, fx.plate.has());
+  const shown = out.hold.action ?? action;
+  hud.setSign(shown, out.hold.progress, !!shown && !!store.signs[shown]);
   out.events.forEach((ev) => {
     onEvent(ev, t);
     onTutorialEvent(ev);
   });
   const { eye, body } = out.state;
+  machineEye = eye;
+  followSwap(body, t);
 
   // Face tracking only while an eye mode or Fire Breath is on.
   if (eye !== 'none' || fx.fireball.active()) {
@@ -274,7 +361,12 @@ function frame(t: number) {
     if (face.value && newFrame) faceResult = face.value.detect(video!, ts);
   } else faceResult = null;
   const vs = stage.videoSize();
-  fx.eyes.update(eye, faceResult ? eyeGeometry(faceResult, vs.w / vs.h) : null, t);
+  const geom = faceResult ? eyeGeometry(faceResult, vs.w / vs.h) : null;
+  if (geom && faceResult) {
+    const width = Math.max(0.04, Math.hypot(faceResult[33].x - faceResult[133].x, faceResult[33].y - faceResult[133].y));
+    lastEyes = { centers: [geom.left.center, geom.right.center], width, t };
+  }
+  fx.eyes.update(eye, geom, t);
   const mouth = faceResult && mouthPoint(faceResult);
   let facePx = 0; // screen distance between the outer eye corners: sets the flame size
   if (mouth && faceResult) {

@@ -1,30 +1,11 @@
-import { COMBOS, nextSteps } from '../gestures/combos';
-import { DEFAULT_CONFIG } from '../gestures/machine';
+import { ACTION_INFO } from '../gestures/resolve';
+import { ACTIONS, type Action, type SignStore } from '../gestures/signModel';
 import { isAndroid } from '../platform';
-import type { FrameSign, HandInput, Pt, SealState } from '../types';
+import type { HandInput, Pt } from '../types';
 
-const LABELS: Record<FrameSign, string> = {
-  none: '',
-  one: '☝️ One',
-  two: '✌️ Two',
-  three: '🤟 Three',
-  twoBoth: '✌️✌️ Both',
-  fist: '✊ Fist',
-  open: '🖐 Open',
-  openBoth: '🙌 Seal',
-};
-
-const EMOJI: Partial<Record<FrameSign, string>> = { one: '☝️', two: '✌️', three: '🤟', fist: '✊' };
-
-const SINGLE_SIGNS: [string, string][] = [
-  ['✌️', 'Ember Eyes (again: off)'],
-  ['🤟', 'Storm Eyes (again: off)'],
-  ['☝️', 'Invisibility (again: off) 📷'],
-  ['✌️✌️', 'Echo Clones (again: off) 📷'],
-  ['✊ → 🖐', 'Swap with a crate 📷'],
-  ['🖐', 'Cancel everything'],
-  ['🙌', 'Start a seal (6 s)'],
-];
+/** The jutsu rows in the ☰ list, in the order shown (eyesOff is a fixed gesture, listed separately). */
+const LIST_ACTIONS = ACTIONS.filter((a) => a !== 'eyesOff');
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 const HAND_LINKS = [
   [0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
@@ -41,28 +22,24 @@ export function createHud(root: HTMLElement) {
     </div>
     <div class="fps" hidden></div>
     <div class="toast" hidden></div>
-    <div class="seal" hidden><span class="seal-steps"></span><div class="seal-next"></div><div class="seal-bar"><i></i></div></div>
     <div class="tutorial" hidden><p class="tut-text"></p><div class="tut-row"><span class="tut-count"></span><button class="tut-skip">Skip</button><button class="tut-next">Next</button></div></div>
     <aside class="list" hidden>
-      <h2>Signs</h2>
-      <ul>${SINGLE_SIGNS.map(([s, n]) => `<li><b>${s}</b> ${n}</li>`).join('')}</ul>
-      <h2>Seals <small>🙌 first, then one hand</small></h2>
-      <ul class="combos">${COMBOS.map(
-        (c) =>
-          `<li data-effect="${c.effect}"><b>${c.steps
-            .map((s, i) => `<span data-i="${i}">${EMOJI[s]}</span>`)
-            .join(' → ')}</b> ${c.name}${c.needsPlate ? ' 📷' : ''}</li>`,
-      ).join('')}</ul>
-      <p class="note">📷 needs Capture room first.</p>
+      <h2>Jutsu <small>hold a sign ½ s · again to turn off</small></h2>
+      <ul class="signs"></ul>
+      <p class="fixed"><b>🙈</b> Palm over your eyes: eyes off</p>
+      <div class="rec" hidden><p class="rec-text"></p><div class="rec-bar"><i></i></div>
+        <div class="rec-ask" hidden><button class="rec-save">Save anyway</button><button class="rec-retry">Try again</button></div></div>
+      <p class="note">📷 needs Capture room first. Your own signs are saved on this device.</p>
+      <button class="reset-all">Reset all signs</button>
     </aside>
     <div class="meeting-hint" hidden>${isAndroid() ? 'Meeting mode: double-tap to exit' : 'Meeting mode: press M or Esc (or double-click) to exit'}</div>
     <div class="countdown" hidden></div>
     <div class="panel" hidden><p class="msg"></p><button class="retry">Retry</button></div>
     <nav class="toolbar">
-      <button data-act="capture" aria-label="Capture room" title="Capture the empty room (needed for invisibility, clones and substitution)">📷<span class="lbl"> Capture room</span></button>
+      <button data-act="capture" aria-label="Capture room" title="Capture the empty room (needed for jutsu marked 📷)">📷<span class="lbl"> Capture room</span></button>
       <button data-act="switch" title="Switch camera">🔄</button>
       <button data-act="sound" title="Sound on/off" aria-pressed="true">🔊</button>
-      <button data-act="list" title="Jutsu list" aria-pressed="false">☰</button>
+      <button data-act="list" title="Jutsu list and your own signs" aria-pressed="false">☰</button>
       <button data-act="meeting" title="Meeting mode: hide buttons for video calls (M)">🎥</button>
       <button data-act="help" title="How to play">❓</button>
       <button data-act="debug" title="Show tracking points" aria-pressed="false">🐞</button>
@@ -96,15 +73,9 @@ export function createHud(root: HTMLElement) {
     });
   };
 
-  const seal = q<HTMLElement>('.seal');
-  const sealSteps = q<HTMLElement>('.seal-steps');
-  const sealBar = q<HTMLElement>('.seal-bar i');
   const list = q<HTMLElement>('.list');
   const hint = q<HTMLElement>('.meeting-hint');
-  const sealNext = q<HTMLElement>('.seal-next');
   const tut = q<HTMLElement>('.tutorial');
-  let missTimer = 0;
-  let lastSealKey = '';
   let hintTimer = 0;
 
   let toastTimer = 0;
@@ -115,9 +86,10 @@ export function createHud(root: HTMLElement) {
   });
 
   return {
-    setSign(sign: FrameSign, progress: number) {
-      badge.hidden = sign === 'none';
-      label.textContent = LABELS[sign];
+    /** The hold badge: the jutsu the held sign will fire (recorded signs show ✋ instead of the default emoji). */
+    setSign(action: Action | null, progress: number, recorded = false) {
+      badge.hidden = action === null;
+      if (action) label.textContent = `${recorded ? '✋' : ACTION_INFO[action].emoji} ${ACTION_INFO[action].name}`;
       ring.style.strokeDashoffset = `${CIRC * (1 - progress)}`;
     },
     showToast(msg: string, ms = 2500) {
@@ -147,29 +119,6 @@ export function createHud(root: HTMLElement) {
       fps.hidden = n === null;
       fps.textContent = n === null ? '' : `${Math.round(n)} fps`;
     },
-    /** The seal strip: steps so far and the time left. */
-    setSeal(s: SealState, sealMs = DEFAULT_CONFIG.sealMs) {
-      seal.hidden = !s.active;
-      if (!s.active) {
-        lastSealKey = '';
-        return;
-      }
-      const key = s.steps.join(',');
-      if (key !== lastSealKey || !sealSteps.textContent) {
-        lastSealKey = key;
-        sealSteps.textContent = 'Seal: ' + [0, 1, 2].map((i) => (s.steps[i] ? EMOJI[s.steps[i]] : '_')).join(' ');
-        sealNext.textContent = 'Next: ' + nextSteps(s.steps).map((n) => `${EMOJI[n.sign]} ${n.name}`).join(' · ');
-      }
-      sealBar.style.transform = `scaleX(${s.remainingMs / sealMs})`;
-    },
-    /** Briefly marks the seal strip when a step fits no combo (it is ignored). */
-    flashSealMiss() {
-      seal.classList.remove('miss');
-      void seal.offsetWidth; // restart the animation
-      seal.classList.add('miss');
-      clearTimeout(missTimer);
-      missTimer = window.setTimeout(() => seal.classList.remove('miss'), 500);
-    },
     /** Shows tutorial step `i` of `n` (null hides it). Next is labelled Done on the last step. */
     setTutorial(text: string | null, i = 0, n = 0) {
       tut.hidden = text === null;
@@ -184,15 +133,52 @@ export function createHud(root: HTMLElement) {
       q<HTMLButtonElement>('.tut-skip').addEventListener('click', skip);
       on('help', help);
     },
-    /** Highlights the combo steps matched so far in the Jutsu list. */
-    setComboProgress(steps: FrameSign[]) {
-      list.querySelectorAll<HTMLElement>('.combos li').forEach((li) => {
-        const combo = COMBOS.find((c) => c.effect === li.dataset.effect)!;
-        const ok = steps.length > 0 && steps.every((s, i) => combo.steps[i] === s);
-        li.classList.toggle('live', ok);
-        li.querySelectorAll<HTMLElement>('span').forEach((sp) =>
-          sp.classList.toggle('hit', ok && Number(sp.dataset.i) < steps.length),
-        );
+    /** Fills the ☰ list: one row per jutsu with its sign, Record, and Reset when the user recorded their own. */
+    renderSigns(store: SignStore, onRecord: (a: Action) => void, onReset: (a: Action) => void) {
+      const ul = q<HTMLElement>('.signs');
+      ul.innerHTML = LIST_ACTIONS.map((a) => {
+        const info = ACTION_INFO[a];
+        const mine = !!store.signs[a];
+        return `<li data-action="${a}"><b>${mine ? '✋' : info.emoji}</b><span class="nm">${esc(info.name)}${info.plate ? ' 📷' : ''}${mine ? '<small>your sign</small>' : ''}</span>
+          <button class="rec-btn" data-act="record">Record</button>${mine ? '<button class="rec-btn" data-act="reset">Reset</button>' : ''}</li>`;
+      }).join('');
+      ul.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
+        b.addEventListener('click', () => {
+          const a = b.closest('li')!.dataset.action as Action;
+          (b.dataset.act === 'record' ? onRecord : onReset)(a);
+        }),
+      );
+      q<HTMLButtonElement>('.reset-all').hidden = Object.keys(store.signs).length === 0;
+    },
+    onResetAll: (cb: () => void) => q<HTMLButtonElement>('.reset-all').addEventListener('click', cb),
+    /** The recording status in the ☰ list (null hides it). */
+    setRecording(text: string | null, progress = 0) {
+      const box = q<HTMLElement>('.rec');
+      box.hidden = text === null;
+      if (text === null) return;
+      q<HTMLElement>('.rec-text').textContent = text;
+      q<HTMLElement>('.rec-bar i').style.transform = `scaleX(${progress})`;
+      list.hidden = false;
+      q<HTMLElement>('[data-act="list"]').setAttribute('aria-pressed', 'true');
+    },
+    /** Asks whether to keep a sign that looks like another jutsu's. Resolves true for Save anyway. */
+    askConflict(name: string): Promise<boolean> {
+      const ask = q<HTMLElement>('.rec-ask');
+      this.setRecording(`This looks like ${name}'s sign.`, 1);
+      ask.hidden = false;
+      return new Promise((resolve) => {
+        const done = (v: boolean) => {
+          ask.hidden = true;
+          save.removeEventListener('click', yes);
+          retry.removeEventListener('click', no);
+          resolve(v);
+        };
+        const yes = () => done(true);
+        const no = () => done(false);
+        const save = q<HTMLButtonElement>('.rec-save');
+        const retry = q<HTMLButtonElement>('.rec-retry');
+        save.addEventListener('click', yes);
+        retry.addEventListener('click', no);
       });
     },
     onToggleList: (cb: (on: boolean) => void = () => {}) =>

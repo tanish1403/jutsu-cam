@@ -6,30 +6,25 @@ Make ninja-style hand signs at your camera and watch live effects: glowing eyes,
 
 ## Signs
 
-Hold a sign for **half a second**. The ring in the top-left fills up while you hold it. Show the sign of an effect that's already on to **turn it off**.
+Every jutsu takes **one sign**: hold it for **half a second** while the ring in the top-left fills. Show the sign of an effect that's already on to **turn it off**.
 
-| Sign | Effect |
+| Sign | Jutsu |
 |---|---|
-| ✌️ Two fingers (index + middle), one hand | **Ember Eyes**: molten-gold eyes with a slit pupil |
-| 🤟 Three fingers (index + middle + ring), one hand | **Storm Eyes**: icy blue eyes crackling with lightning |
-| ☝️ One finger (index) | **Invisibility** 📷: you fade into a shimmering outline |
-| ✌️ Two fingers on **both** hands | **Echo Clones** 📷: copies of you appear beside you |
-| ✊ Fist, then 🖐 open palm within 1 second | **Swap** 📷: poof, a wooden crate takes your place, and you reappear to the side |
-| 🖐 Open palm on its own | **Cancel**: clears all effects |
-| 🙌 Both palms open | **Start a seal** (see below) |
+| ✌️ Two fingers | **Eyes**: each time levels them up. Stage 1 Ember (gold slit) → 2 Crimson Bloom (red petals) → 3 Eclipse (spinning red blades) → 4 Storm (blue lightning) → back to 1 |
+| 🤟 Three fingers | **Moon Eyes**: pale glowing eyes with veins around them (again: off) |
+| 🙈 Palm over your eyes | **Eyes off** |
+| ☝️ One finger | **Invisibility** 📷: you fade into a shimmering outline |
+| ✌️✌️ Two fingers on both hands | **Echo Clones** 📷: copies of you appear beside you |
+| ✊ Fist | **Swap** 📷: poof, a wooden crate takes your place until you make the sign again, then you slide back in |
+| 🤙 Thumb and pinky | **Shadow Flame**: violet flames burn along your outline |
+| 🤘 Index and pinky | **Fire Breath**: fire streams from your mouth for 3 seconds |
+| 👍 Thumb up | **Raven Scatter** 📷: you burst into a flock of ravens, then they fly back |
+| 👌 OK sign | **Vortex Step** 📷: a swirling vortex pulls you in, then returns you |
+| 🖐 Open palm | **Cancel**: clears all effects |
 
-## Seals
+### Your own signs
 
-Show 🙌 both palms for half a second to start a seal. You then have **6 seconds** to make three signs with one hand, holding each for a moment (you can keep the other palm up). The strip at the top shows the signs that can come next. A sign that fits no seal is ignored (the strip shakes), so just make the right one. While a seal is open, single signs don't trigger their own effects. Running out of time ends the seal with a small puff.
-
-| Seal | Jutsu |
-|---|---|
-| ✊ → ✌️ → 🤟 | **Fire Breath**: fire streams from your mouth for 3 seconds |
-| ✌️ → ☝️ → ✊ | **Raven Scatter** 📷: you burst into a flock of ravens, then they fly back and you reappear |
-| 🤟 → ✌️ → ☝️ | **Shadow Flame**: violet flames burn along your outline (do the seal again to put them out) |
-| ☝️ → ✊ → ☝️ | **Vortex Step** 📷: a swirling vortex pulls you in, then returns you |
-
-Press **☰** to see every sign and seal on screen. It lights up each step as you make it.
+Don't like a sign? Open **☰**, press **Record** next to any jutsu, and hold your own sign (one or two hands) for 3 seconds after the countdown. From then on your sign fires that jutsu and its default sign doesn't. If your new sign looks like another jutsu's, the app asks before saving. **Reset** brings back a default; signs are saved on this device.
 
 A short guided tutorial opens the first time you start the app. Press **❓** to replay it.
 
@@ -97,7 +92,7 @@ The first `npm run dev` or `npm run build` downloads Google's free MediaPipe mod
 ### How it works
 
 - **Tracking:** [MediaPipe](https://ai.google.dev/edge/mediapipe) finds your hands (every frame), your face and irises (only while an eye effect is on), and your body outline (only while a body effect is on).
-- **Signs:** `src/gestures/` turns hand points into signs, and signs into effects. It handles hold timing, the cooldown, fist → open, toggling off and seal combos (`combos.ts`).
+- **Signs:** `src/gestures/` turns hand points into a jutsu: palm-over-eyes first, then your recorded signs (`signModel.ts`, nearest match on hand shape), then the default signs (`classify.ts`, `resolve.ts`). `machine.ts` handles hold timing, the cooldown, toggling off and the eye stages.
 - **Effects:** drawn with [Three.js](https://threejs.org) and GLSL shaders in `src/render/`.
 - **Apps:** Electron wraps the web app for Windows (`electron/`), and Capacitor wraps it for Android (`android/`).
 

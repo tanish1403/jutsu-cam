@@ -1,37 +1,24 @@
 import { describe, expect, test } from 'vitest';
-import { nextSteps } from '../src/gestures/combos';
 import { TUTORIAL, tutorialNext } from '../src/ui/tutorialSteps';
 
-describe('nextSteps', () => {
-  test('at the start every combo has a first sign', () => {
-    expect(nextSteps([]).map((n) => n.sign).sort()).toEqual(['fist', 'one', 'three', 'two']);
-  });
-  test('after fist only Fire Breath continues, with two', () => {
-    expect(nextSteps(['fist'])).toEqual([{ sign: 'two', name: 'Fire Breath' }]);
-  });
-  test('a finished or dead sequence has no next step', () => {
-    expect(nextSteps(['fist', 'two', 'three'])).toEqual([]);
-    expect(nextSteps(['fist', 'one'])).toEqual([]);
-  });
-});
-
 describe('tutorial', () => {
-  test('the guided steps follow ember on, ember off, seal, fire breath', () => {
+  test('the guided steps follow eyes on, stage 2, eyes off, Fire Breath', () => {
+    expect(TUTORIAL).toHaveLength(6);
     let i = 1;
-    i = tutorialNext(i, { type: 'trigger', effect: 'storm' });
+    i = tutorialNext(i, { type: 'trigger', effect: 'moon' });
     expect(i).toBe(1);
-    i = tutorialNext(i, { type: 'trigger', effect: 'ember' });
-    i = tutorialNext(i, { type: 'off', effect: 'ember' });
-    i = tutorialNext(i, { type: 'sealStart' });
+    i = tutorialNext(i, { type: 'trigger', effect: 'eyes' });
+    expect(i).toBe(2);
+    i = tutorialNext(i, { type: 'eyeStage', stage: 1 });
+    expect(i).toBe(2);
+    i = tutorialNext(i, { type: 'eyeStage', stage: 2 });
+    i = tutorialNext(i, { type: 'off', effect: 'eyes' });
     expect(i).toBe(4);
     i = tutorialNext(i, { type: 'trigger', effect: 'fireball' });
-    expect(i).toBe(TUTORIAL.length - 1);
-  });
-  test('a seal that runs out during the combo step goes back to the seal start', () => {
-    expect(tutorialNext(4, { type: 'sealFail' })).toBe(3);
+    expect(i).toBe(5);
   });
   test('the welcome and last steps wait for the button', () => {
-    expect(tutorialNext(0, { type: 'sealStart' })).toBe(0);
-    expect(tutorialNext(TUTORIAL.length - 1, { type: 'sealStart' })).toBe(TUTORIAL.length - 1);
+    expect(tutorialNext(0, { type: 'trigger', effect: 'eyes' })).toBe(0);
+    expect(tutorialNext(5, { type: 'trigger', effect: 'eyes' })).toBe(5);
   });
 });

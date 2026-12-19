@@ -8,33 +8,30 @@ export type TutorialStep = {
 
 export const TUTORIAL: TutorialStep[] = [
   {
-    text: 'Welcome! Make hand signs at the camera with your palm facing it, about an arm’s length away. A ring fills while you hold a sign.',
+    text: 'Welcome! Make a sign at the camera with your palm facing it, about an arm’s length away, and hold it until the ring fills.',
   },
   {
-    text: 'Show ✌️ two fingers and hold still until the ring fills.',
-    done: (ev) => ev.type === 'trigger' && ev.effect === 'ember',
+    text: 'Show ✌️ two fingers and hold still.',
+    done: (ev) => ev.type === 'trigger' && ev.effect === 'eyes',
   },
   {
-    text: 'Ember Eyes! Show ✌️ again to switch them off.',
-    done: (ev) => ev.type === 'off' && ev.effect === 'ember',
+    text: 'Eyes, stage 1! Lower your hand, then show ✌️ again to power up to stage 2.',
+    done: (ev) => ev.type === 'eyeStage' && ev.stage === 2,
   },
   {
-    text: 'Now a seal. Raise both open palms 🙌 and hold.',
-    done: (ev) => ev.type === 'sealStart',
+    text: 'Cover your eyes with your palm 🙈 to turn them off.',
+    done: (ev) => ev.type === 'off' && ev.effect === 'eyes',
   },
   {
-    text: 'Make ✊ then ✌️ then 🤟, one at a time, holding each for a moment. You can keep the other palm up. The strip at the top shows the next sign.',
+    text: 'Now show 🤘 (index and pinky up) for Fire Breath.',
     done: (ev) => ev.type === 'trigger' && ev.effect === 'fireball',
   },
   {
-    text: 'Fire Breath! Jutsu marked 📷 need a photo of the empty room: press 📷 Capture room and step out of view. ☰ lists every sign and seal, ❓ replays this guide.',
+    text: 'Done! Jutsu marked 📷 need a photo of the empty room: press 📷 and step out of view. Open ☰ to see every sign or record your own. ❓ replays this guide.',
   },
 ];
 
-/** The step to show after `ev`: the next one when `ev` completes step `i`, back to the seal start if the seal ran out. */
+/** The step to show after `ev`: the next one when `ev` completes step `i`, otherwise the same one. */
 export function tutorialNext(i: number, ev: MachineEvent): number {
-  const step = TUTORIAL[i];
-  if (step?.done?.(ev)) return i + 1;
-  if (i === 4 && ev.type === 'sealFail') return 3;
-  return i;
+  return TUTORIAL[i]?.done?.(ev) ? i + 1 : i;
 }

@@ -30,18 +30,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .countdown { position: absolute; inset: 0; display: grid; place-items: center; font: 800 min(40vw, 240px)/1 system-ui, sans-serif;
   color: #ff7a18; text-shadow: 0 4px 30px rgb(0 0 0 / 0.6); }
 .panel { position: absolute; inset: 0; display: grid; place-content: center; gap: 16px; padding: 24px; text-align: center; background: #111; }
-.seal[hidden], .list[hidden], .meeting-hint[hidden], .panel[hidden], .toast[hidden], .countdown[hidden], .badge[hidden], .fps[hidden], canvas.debug[hidden] { display: none; }
+.list[hidden], .rec[hidden], .rec-ask[hidden], .reset-all[hidden], .meeting-hint[hidden], .panel[hidden], .toast[hidden], .countdown[hidden], .badge[hidden], .fps[hidden], canvas.debug[hidden] { display: none; }
 .panel .msg { max-width: 420px; line-height: 1.5; margin: 0; }
 .panel button { pointer-events: auto; justify-self: center; font: 600 16px system-ui; padding: 12px 28px; border: 0; border-radius: 999px;
   background: #ff7a18; color: #000; cursor: pointer; }
 canvas.debug { position: absolute; inset: 0; }
 
 .toolbar button[data-act="list"][aria-pressed="true"] { background: #ff7a18; }
-.seal { position: absolute; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); min-width: 200px;
-  padding: 8px 16px 10px; border-radius: 14px; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(6px); text-align: center;
-  font: 700 20px system-ui, sans-serif; letter-spacing: 0.08em; }
-.seal-bar { height: 4px; margin-top: 6px; border-radius: 2px; background: rgb(255 255 255 / 0.15); overflow: hidden; }
-.seal-bar i { display: block; height: 100%; background: #ff7a18; transform-origin: left; }
 .list { position: absolute; right: 12px; top: 64px; bottom: 96px; width: min(320px, 80vw); overflow: auto; pointer-events: auto;
   padding: 12px 16px; border-radius: 14px; background: rgb(0 0 0 / 0.7); backdrop-filter: blur(8px); line-height: 1.5; }
 .list h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.1em; color: #ff7a18; margin: 8px 0 4px; }
@@ -49,18 +44,12 @@ canvas.debug { position: absolute; inset: 0; }
 .list ul { list-style: none; margin: 0; padding: 0; }
 .list li { padding: 4px 0; font-size: 15px; }
 .list li b { display: inline-block; min-width: 7.5em; font-weight: 600; }
-.list .combos li.live { color: #ffd166; }
-.list .combos span { opacity: 0.55; }
-.list .combos li.live span.hit { opacity: 1; text-shadow: 0 0 8px #ff7a18; }
 .list .note { font-size: 12px; color: #aaa; margin: 8px 0 0; }
 .meeting-hint { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px;
   background: rgb(0 0 0 / 0.6); font-size: 14px; }
 body.meeting .toolbar, body.meeting .badge, body.meeting .toast, body.meeting .fps, body.meeting canvas.debug,
-body.meeting .list, body.meeting .seal { display: none; }
+body.meeting .list { display: none; }
 
-.seal-next { margin-top: 4px; font: 500 13px system-ui, sans-serif; letter-spacing: 0; color: #ddd; }
-.seal.miss { animation: miss 0.4s ease-in-out; }
-@keyframes miss { 25% { transform: translateX(calc(-50% - 6px)); background: rgb(120 0 0 / 0.7); } 75% { transform: translateX(calc(-50% + 6px)); } }
 .tutorial { position: absolute; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 72px); transform: translateX(-50%);
   width: min(460px, 92vw); padding: 14px 16px 12px; border-radius: 14px; background: rgb(0 0 0 / 0.75); backdrop-filter: blur(8px);
   pointer-events: auto; line-height: 1.45; border: 1px solid rgb(255 122 24 / 0.5); }
@@ -77,7 +66,23 @@ body.meeting .tutorial { display: none; }
   .toolbar { gap: 4px; padding: 4px; }
   .toolbar button { padding: 8px 10px; min-width: 42px; }
   .toolbar .lbl { display: none; }
-  .seal { top: calc(max(16px, env(safe-area-inset-top)) + 52px); }
   .tutorial { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 60px); }
   .tut-text { font-size: 15px; }
 }
+
+.list .signs li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgb(255 255 255 / 0.08); }
+.list .signs li b { min-width: 3.2em; font-weight: 600; }
+.list .signs .nm { flex: 1; }
+.list .rec-btn, .list .reset-all, .rec-ask button { font: 600 13px system-ui, sans-serif; color: #fff; background: rgb(255 255 255 / 0.14);
+  border: 0; border-radius: 999px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.list .rec-btn:hover, .list .reset-all:hover { background: rgb(255 255 255 / 0.24); }
+.list .fixed { margin: 8px 0 0; font-size: 15px; }
+.list .fixed b { display: inline-block; min-width: 3.2em; }
+.list .reset-all { margin-top: 8px; }
+.rec { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgb(255 122 24 / 0.15); border: 1px solid rgb(255 122 24 / 0.5); }
+.rec-text { margin: 0 0 6px; font-weight: 600; }
+.rec-bar { height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.15); overflow: hidden; }
+.rec-bar i { display: block; height: 100%; background: #ff7a18; transform-origin: left; transform: scaleX(0); }
+.rec-ask { display: flex; gap: 8px; margin-top: 8px; }
+.rec-ask .rec-save { background: #ff7a18; color: #000; }
+.list .signs .nm small { display: block; font-size: 12px; color: #ffb347; }
