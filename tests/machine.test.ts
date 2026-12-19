@@ -1,15 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import { createMachine } from '../src/gestures/machine';
-import type { FrameSign, MachineEvent, MachineOutput } from '../src/types';
+import type { Action } from '../src/gestures/signModel';
+import type { MachineEvent, MachineOutput } from '../src/types';
 
 type M = ReturnType<typeof createMachine>;
 
 /** Steps the machine every 33 ms from `from` (inclusive) to `to` (inclusive). Returns all events and the last output. */
-function run(m: M, sign: FrameSign, from: number, to: number, hasPlate = true) {
+function run(m: M, action: Action | null, from: number, to: number, hasPlate = true) {
   const events: MachineEvent[] = [];
   let last!: MachineOutput;
   const step = (t: number) => {
-    last = m.step(sign, t, hasPlate);
+    last = m.step(action, t, hasPlate);
     events.push(...last.events);
   };
   for (let t = from; t < to; t += 33) step(t);
@@ -17,302 +18,157 @@ function run(m: M, sign: FrameSign, from: number, to: number, hasPlate = true) {
   return { events, last };
 }
 
+/** Holds `action` for 500 ms from t0, then releases until t0 + 1600 (past the cooldown). */
+const tap = (m: M, action: Action, t0: number, plate = true) => {
+  const a = run(m, action, t0, t0 + 500, plate);
+  const b = run(m, null, t0 + 533, t0 + 1600, plate);
+  return { events: [...a.events, ...b.events], last: b.last };
+};
+
 const triggers = (events: MachineEvent[]) =>
   events.filter((e) => e.type === 'trigger').map((e) => (e as { effect: string }).effect);
 
 describe('createMachine', () => {
-  test('two held for 500 ms triggers ember eyes exactly once', () => {
-    const m = createMachine();
-    const { events, last } = run(m, 'two', 0, 500);
-    expect(triggers(events)).toEqual(['ember']);
-    expect(last.state.eye).toBe('ember');
-  });
-
-  test('two held for only 400 ms does not trigger', () => {
-    const m = createMachine();
-    const a = run(m, 'two', 0, 400);
-    const b = run(m, 'none', 433, 1000);
-    expect(triggers([...a.events, ...b.events])).toEqual([]);
-  });
-
-  test('a 100 ms dropout inside the hold is forgiven', () => {
-    const m = createMachine();
-    const a = run(m, 'two', 0, 300);
-    const b = run(m, 'none', 333, 399);
-    const c = run(m, 'two', 400, 650);
-    expect(triggers([...a.events, ...b.events, ...c.events])).toEqual(['ember']);
-  });
-
-  test('a 200 ms dropout resets the hold', () => {
-    const m = createMachine();
-    const a = run(m, 'two', 0, 300);
-    const b = run(m, 'none', 333, 499);
-    const c = run(m, 'two', 500, 750);
-    expect(triggers([...a.events, ...b.events, ...c.events])).toEqual([]);
-  });
-
-  test('a new eye sign replaces the current eye mode after the cooldown', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500);
-    const { last } = run(m, 'three', 1500, 2000);
-    expect(last.state.eye).toBe('storm');
-  });
-
-  test('twoBoth turns clones on and keeps the eye mode', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500);
-    const { events, last } = run(m, 'twoBoth', 1500, 2000);
-    expect(triggers(events)).toEqual(['clones']);
-    expect(last.state).toEqual({ eye: 'ember', body: 'clones' });
-  });
-
-  test('a body sign without a room plate asks for one and changes nothing', () => {
-    const m = createMachine();
-    const { events, last } = run(m, 'one', 0, 500, false);
-    expect(events).toContainEqual({ type: 'needPlate' });
-    expect(triggers(events)).toEqual([]);
-    expect(last.state.body).toBe('none');
-  });
-
-  test('no sign is accepted during the 1 s cooldown', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500);
-    const during = run(m, 'three', 533, 1400);
-    expect(triggers(during.events)).toEqual([]);
-    const after = run(m, 'three', 1433, 2100);
-    expect(triggers(after.events)).toEqual(['storm']);
-  });
-
-  test('fist held then open palm within 1 s fires substitution on that frame', () => {
-    const m = createMachine();
-    const fist = run(m, 'fist', 0, 500);
-    expect(triggers(fist.events)).toEqual([]);
-    run(m, 'none', 533, 767);
-    const out = m.step('open', 800, true);
-    expect(triggers(out.events)).toEqual(['substitution']);
-  });
-
-  test('fist then open palm too late is a cancel, not substitution', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500); // eye on
-    run(m, 'fist', 1500, 2000);
-    run(m, 'none', 2033, 3199);
-    const { events, last } = run(m, 'open', 3200, 3700);
-    expect(triggers(events)).toEqual(['cancel']);
-    expect(last.state).toEqual({ eye: 'none', body: 'none' });
-  });
-
-  test('substitution without a plate asks for one', () => {
-    const m = createMachine();
-    run(m, 'fist', 0, 500, false);
-    const out = m.step('open', 600, false);
-    expect(out.events).toEqual([{ type: 'needPlate' }]);
-  });
-
-  test('open palm held with no fist cancels everything', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500);
-    run(m, 'one', 1500, 2000);
-    const { events, last } = run(m, 'open', 3000, 3500);
-    expect(triggers(events)).toEqual(['cancel']);
-    expect(last.state).toEqual({ eye: 'none', body: 'none' });
-  });
-
-  test('cancelBody clears the body mode and keeps the eye mode', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500);
-    run(m, 'twoBoth', 1500, 2000);
-    m.cancelBody();
-    expect(m.step('none', 3000, true).state).toEqual({ eye: 'ember', body: 'none' });
-  });
-
-  test('reset returns to no modes', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500);
-    m.reset();
-    expect(m.step('none', 600, true).state).toEqual({ eye: 'none', body: 'none' });
-  });
-
-  test('a sign held for 3 s fires only once', () => {
-    const m = createMachine();
-    const { events } = run(m, 'two', 0, 3000);
-    expect(triggers(events)).toEqual(['ember']);
-  });
-
-  test('a sign acts again after it was released (here: toggles off)', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 1200);
-    run(m, 'none', 1233, 1600);
-    const { events } = run(m, 'two', 1633, 2200);
-    expect(events).toEqual([{ type: 'off', effect: 'ember' }]);
-  });
-
-  test('keeping the palm up after substitution does not cancel', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500); // eye on
-    run(m, 'fist', 1500, 2000);
-    const sub = m.step('open', 2100, true);
-    expect(triggers(sub.events)).toEqual(['substitution']);
-    const { events, last } = run(m, 'open', 2133, 4500);
-    expect(triggers(events)).toEqual([]);
-    expect(last.state.eye).toBe('ember');
-  });
-
-  test('holding a body sign without a plate prompts only once', () => {
-    const m = createMachine();
-    const { events } = run(m, 'one', 0, 3000, false);
-    expect(events.filter((e) => e.type === 'needPlate')).toHaveLength(1);
-  });
-
-  test('two again after release turns ember eyes off', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500);
-    run(m, 'none', 533, 1600);
-    const { events, last } = run(m, 'two', 1633, 2200);
-    expect(events).toContainEqual({ type: 'off', effect: 'ember' });
-    expect(last.state.eye).toBe('none');
-  });
-
-  test('twoBoth again turns clones off without a plate', () => {
-    const m = createMachine();
-    run(m, 'twoBoth', 0, 500, true);
-    run(m, 'none', 533, 1600, false);
-    const { events, last } = run(m, 'twoBoth', 1633, 2200, false);
-    expect(events).toContainEqual({ type: 'off', effect: 'clones' });
-    expect(events).not.toContainEqual({ type: 'needPlate' });
-    expect(last.state.body).toBe('none');
-  });
-
-  test('three while ember eyes is on switches to storm eyes', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500);
-    const { events, last } = run(m, 'three', 1600, 2200);
-    expect(triggers(events)).toEqual(['storm']);
-    expect(events.some((e) => e.type === 'off')).toBe(false);
-    expect(last.state.eye).toBe('storm');
-  });
-
-  test('both palms held do not cancel', () => {
-    const m = createMachine();
-    run(m, 'two', 0, 500);
-    const { events, last } = run(m, 'openBoth', 1600, 2600);
-    expect(triggers(events)).not.toContain('cancel');
-    expect(last.state.eye).toBe('ember');
-  });
-
-  describe('seal mode', () => {
-    /** Both palms held 500 ms from t0: starts a seal. */
-    const seal = (m: M, t0: number, plate = true) => run(m, 'openBoth', t0, t0 + 500, plate);
-    /** A combo step: sign held 300 ms, then released for 200 ms. Returns the events. */
-    const stepSign = (m: M, sign: FrameSign, t0: number, plate = true) => [
-      ...run(m, sign, t0, t0 + 300, plate).events,
-      ...run(m, 'none', t0 + 333, t0 + 500, plate).events,
-    ];
-
-    test('the fire breath combo fires fire breath and ends the seal', () => {
+  describe('holding', () => {
+    test('a sign held for 500 ms fires exactly once', () => {
       const m = createMachine();
-      const s = seal(m, 0);
-      expect(s.events).toContainEqual({ type: 'sealStart' });
-      const ev = [...stepSign(m, 'fist', 533), ...stepSign(m, 'two', 1066), ...stepSign(m, 'three', 1600)];
-      expect(triggers(ev)).toEqual(['fireball']);
-      expect(m.step('none', 2200, true).seal.active).toBe(false);
+      const { events } = run(m, 'fireball', 0, 3000);
+      expect(triggers(events)).toEqual(['fireball']);
     });
-
-    test('combo steps do not toggle an eye mode', () => {
+    test('400 ms is not enough', () => {
       const m = createMachine();
-      run(m, 'two', 0, 500); // ember eyes on
-      run(m, 'none', 533, 1600);
-      seal(m, 1633);
-      const ev = [...stepSign(m, 'three', 2166), ...stepSign(m, 'two', 2700), ...stepSign(m, 'one', 3233)];
-      expect(triggers(ev)).toEqual(['shadowFlame']);
-      expect(ev.some((e) => e.type === 'off')).toBe(false);
-      expect(m.step('none', 3800, true).state).toEqual({ eye: 'ember', body: 'shadowFlame' });
+      const a = run(m, 'fireball', 0, 400);
+      const b = run(m, null, 433, 1000);
+      expect(triggers([...a.events, ...b.events])).toEqual([]);
     });
-
-    test('an abandoned seal fizzles once, then single signs work again', () => {
+    test('a 100 ms dropout is forgiven; a 200 ms one resets the hold', () => {
       const m = createMachine();
-      seal(m, 0);
-      const idle = run(m, 'none', 533, 7500);
-      expect(idle.events.filter((e) => e.type === 'sealFail')).toHaveLength(1);
-      const after = run(m, 'two', 8600, 9100);
-      expect(triggers(after.events)).toEqual(['ember']);
+      const ok = [run(m, 'fireball', 0, 300), run(m, null, 333, 399), run(m, 'fireball', 400, 650)];
+      expect(triggers(ok.flatMap((r) => r.events))).toEqual(['fireball']);
+      const m2 = createMachine();
+      const bad = [run(m2, 'fireball', 0, 300), run(m2, null, 333, 499), run(m2, 'fireball', 500, 750)];
+      expect(triggers(bad.flatMap((r) => r.events))).toEqual([]);
     });
-
-    test('a long-held sign counts as one step', () => {
+    test('nothing is accepted during the 1 s cooldown', () => {
       const m = createMachine();
-      seal(m, 0);
-      const { events, last } = run(m, 'fist', 533, 2533);
-      expect(last.seal.steps).toEqual(['fist']);
-      expect(events.some((e) => e.type === 'sealFail')).toBe(false);
+      run(m, 'fireball', 0, 500);
+      expect(triggers(run(m, 'moon', 533, 1400).events)).toEqual([]);
+      expect(triggers(run(m, 'moon', 1433, 2100).events)).toEqual(['moon']);
     });
-
-    test('the raven combo without a plate asks for one and changes nothing', () => {
+    test('hold progress is about half way at 250 ms and 0 during the cooldown', () => {
       const m = createMachine();
-      seal(m, 0, false);
-      const ev = [...stepSign(m, 'two', 533, false), ...stepSign(m, 'one', 1066, false), ...stepSign(m, 'fist', 1600, false)];
-      expect(ev).toContainEqual({ type: 'needPlate' });
-      expect(triggers(ev)).toEqual([]);
-      const out = m.step('none', 2200, false);
-      expect(out.seal.active).toBe(false);
-      expect(out.state).toEqual({ eye: 'none', body: 'none' });
+      const half = run(m, 'moon', 0, 250);
+      expect(half.last.hold.action).toBe('moon');
+      expect(half.last.hold.progress).toBeCloseTo(0.5, 1);
+      run(m, 'moon', 283, 500);
+      expect(m.step('eyes', 700, true).hold.progress).toBe(0);
     });
+  });
 
-    test('a wrong step is ignored and the combo can still be finished', () => {
+  describe('eyes', () => {
+    test('the eye sign climbs 1 → 2 → 3 → 4 → 1, announcing each stage', () => {
       const m = createMachine();
-      seal(m, 0);
-      const ev = [...stepSign(m, 'fist', 533), ...stepSign(m, 'one', 1066), ...stepSign(m, 'two', 1600), ...stepSign(m, 'three', 2133)];
-      expect(ev.some((e) => e.type === 'sealFail')).toBe(false);
-      expect(ev).toContainEqual({ type: 'sealMiss', sign: 'one' });
-      expect(triggers(ev)).toEqual(['fireball']);
-    });
-
-    test('steps come from the seal sign, so the other palm can stay up', () => {
-      const m = createMachine();
-      seal(m, 0);
-      // The frame sign is none (hands disagree) but the seal reader sees the step.
-      const ev: MachineEvent[] = [];
-      for (const [sign, t0] of [['fist', 533], ['two', 1066], ['three', 1600]] as const) {
-        for (let t = t0; t <= t0 + 330; t += 33) ev.push(...m.step('none', t, true, sign).events);
-        for (let t = t0 + 363; t <= t0 + 500; t += 33) ev.push(...m.step('none', t, true, 'none').events);
+      const stages: unknown[] = [];
+      const events: MachineEvent[] = [];
+      for (let i = 0; i < 5; i++) {
+        const r = tap(m, 'eyes', i * 1700);
+        stages.push(r.last.state.eye);
+        events.push(...r.events);
       }
-      expect(triggers(ev)).toEqual(['fireball']);
+      expect(stages).toEqual([1, 2, 3, 4, 1]);
+      expect(events.filter((e) => e.type === 'eyeStage').map((e) => (e as { stage: number }).stage)).toEqual([1, 2, 3, 4, 1]);
     });
-
-    test('a seal gives six seconds before it fizzles', () => {
+    test('moon switches from a stage, turns off on repeat, and eyes go back to stage 1', () => {
       const m = createMachine();
-      seal(m, 0);
-      const idle = run(m, 'none', 533, 6400);
-      expect(idle.events.filter((e) => e.type === 'sealFail')).toHaveLength(0);
-      expect(run(m, 'none', 6433, 6600).events).toContainEqual({ type: 'sealFail' });
+      tap(m, 'eyes', 0);
+      tap(m, 'eyes', 1700);
+      expect(tap(m, 'moon', 3400).last.state.eye).toBe('moon');
+      const off = tap(m, 'moon', 5100);
+      expect(off.last.state.eye).toBe('none');
+      expect(off.events).toContainEqual({ type: 'off', effect: 'moon' });
+      tap(m, 'moon', 6800);
+      expect(tap(m, 'eyes', 8500).last.state.eye).toBe(1);
     });
-
-    test('two-hand two counts as a two step', () => {
+    test('eyesOff turns any eye mode off; with no eyes on it does nothing', () => {
       const m = createMachine();
-      seal(m, 0);
-      stepSign(m, 'fist', 533);
-      const ev = [...stepSign(m, 'twoBoth', 1066), ...stepSign(m, 'three', 1600)];
-      expect(triggers(ev)).toEqual(['fireball']);
+      expect(tap(m, 'eyesOff', 0).events).toEqual([]);
+      tap(m, 'eyes', 1700);
+      const r = tap(m, 'eyesOff', 3400);
+      expect(r.events).toContainEqual({ type: 'off', effect: 'eyes' });
+      expect(r.last.state.eye).toBe('none');
+      expect(tap(m, 'eyes', 5100).last.state.eye).toBe(1);
     });
-
-    test('the shadow flame combo again turns it off', () => {
+    test('the palm that covered the eyes does not then cancel everything while it stays up', () => {
       const m = createMachine();
-      seal(m, 0);
-      stepSign(m, 'three', 533);
-      stepSign(m, 'two', 1066);
-      stepSign(m, 'one', 1600);
-      run(m, 'none', 2133, 3200);
-      seal(m, 3233);
-      const ev = [...stepSign(m, 'three', 3766), ...stepSign(m, 'two', 4300), ...stepSign(m, 'one', 4833)];
-      expect(ev).toContainEqual({ type: 'off', effect: 'shadowFlame' });
+      tap(m, 'eyes', 0);
+      tap(m, 'invisible', 1700);
+      run(m, 'eyesOff', 3400, 3900);
+      // Eyes are off, so the same palm now reads as 🖐 — it must not cancel until lowered.
+      const held = run(m, 'cancel', 3933, 6000);
+      expect(triggers(held.events)).toEqual([]);
+      expect(held.last.state.body).toBe('invisible');
+      run(m, null, 6033, 6400);
+      expect(triggers(run(m, 'cancel', 6433, 7000).events)).toEqual(['cancel']);
     });
   });
 
-  test('hold progress is about half way at 250 ms and 0 during the cooldown', () => {
+  describe('body modes', () => {
+    test('swap toggles on and off; the off needs no plate', () => {
+      const m = createMachine();
+      const on = tap(m, 'swap', 0);
+      expect(triggers(on.events)).toEqual(['swap']);
+      expect(on.last.state.body).toBe('swap');
+      const off = tap(m, 'swap', 1700, false);
+      expect(off.events).toContainEqual({ type: 'off', effect: 'swap' });
+      expect(off.last.state.body).toBe('none');
+    });
+    test('swap without a plate asks for one, once', () => {
+      const m = createMachine();
+      const { events, last } = run(m, 'swap', 0, 3000, false);
+      expect(events.filter((e) => e.type === 'needPlate')).toHaveLength(1);
+      expect(last.state.body).toBe('none');
+    });
+    test('a new body mode replaces the current one and keeps the eyes', () => {
+      const m = createMachine();
+      tap(m, 'eyes', 0);
+      tap(m, 'invisible', 1700);
+      expect(tap(m, 'clones', 3400).last.state).toEqual({ eye: 1, body: 'clones' });
+    });
+    test('raven scatter while swap is on ends swap and plays the ravens', () => {
+      const m = createMachine();
+      tap(m, 'swap', 0);
+      const r = tap(m, 'ravens', 1700);
+      expect(triggers(r.events)).toEqual(['ravens']);
+      expect(r.last.state.body).toBe('none');
+    });
+    test('vortex while invisible keeps invisibility (it only pauses)', () => {
+      const m = createMachine();
+      tap(m, 'invisible', 0);
+      expect(tap(m, 'vortex', 1700).last.state.body).toBe('invisible');
+    });
+    test('shadow flame needs no plate and toggles', () => {
+      const m = createMachine();
+      expect(tap(m, 'shadowFlame', 0, false).last.state.body).toBe('shadowFlame');
+      expect(tap(m, 'shadowFlame', 1700, false).last.state.body).toBe('none');
+    });
+  });
+
+  test('cancel clears eyes and body', () => {
     const m = createMachine();
-    const half = run(m, 'two', 0, 250);
-    expect(half.last.hold.sign).toBe('two');
-    expect(half.last.hold.progress).toBeCloseTo(0.5, 1);
-    run(m, 'two', 283, 500);
-    expect(m.step('three', 700, true).hold.progress).toBe(0);
+    tap(m, 'eyes', 0);
+    tap(m, 'swap', 1700);
+    const r = tap(m, 'cancel', 3400);
+    expect(triggers(r.events)).toEqual(['cancel']);
+    expect(r.last.state).toEqual({ eye: 'none', body: 'none' });
+  });
+
+  test('cancelBody clears the body and keeps the eyes; reset clears both', () => {
+    const m = createMachine();
+    tap(m, 'eyes', 0);
+    tap(m, 'clones', 1700);
+    m.cancelBody();
+    expect(m.step(null, 3400, true).state).toEqual({ eye: 1, body: 'none' });
+    m.reset();
+    expect(m.step(null, 3500, true).state).toEqual({ eye: 'none', body: 'none' });
   });
 });
