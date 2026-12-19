@@ -291,7 +291,7 @@ hud.onResetAll(() => {
 });
 
 // Guided tutorial: shown on first run, replayed with ❓.
-const TUTORIAL_KEY = 'jutsuCam.tutorialDone';
+const TUTORIAL_KEY = 'jutsuCam.tutorialDone.v2'; // v2: the signs changed, so everyone sees the new guide once
 let tutorialAt: number | null = null;
 function showTutorial(i: number | null) {
   tutorialAt = i !== null && i < TUTORIAL.length ? i : null;
