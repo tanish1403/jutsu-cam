@@ -1,6 +1,16 @@
 import type { HandInput, Pt } from '../../src/types';
 
-export type FingerFlags = { thumb?: boolean; index?: boolean; middle?: boolean; ring?: boolean; pinky?: boolean };
+export type FingerFlags = {
+  thumb?: boolean;
+  index?: boolean;
+  middle?: boolean;
+  ring?: boolean;
+  pinky?: boolean;
+  /** Fist with the thumb pointing straight up (its tip the highest point). */
+  thumbUp?: boolean;
+  /** 👌: thumb tip touching the index tip, middle/ring/pinky extended. */
+  ok?: boolean;
+};
 
 const WRIST = { x: 0.5, y: 0.85 };
 /** Point at angle `a` (radians from straight up, + is right) and distance `r` from the wrist. */
@@ -38,5 +48,26 @@ export function makeHand(f: FingerFlags, handedness: 'Left' | 'Right' = 'Right')
       lm[mcp + 3] = at(a, 0.11);
     }
   });
+  if (f.thumbUp) {
+    // Thumb straight up from above the index knuckle.
+    const base = lm[5];
+    lm[2] = { x: base.x - 0.02, y: base.y - 0.02, z: 0 };
+    lm[3] = { x: base.x - 0.02, y: base.y - 0.08, z: 0 };
+    lm[4] = { x: base.x - 0.02, y: base.y - 0.14, z: 0 };
+  }
+  if (f.ok) {
+    for (const name of ['middle', 'ring', 'pinky'] as const) {
+      const i = 5 + (['index', 'middle', 'ring', 'pinky'] as const).indexOf(name) * 4;
+      const a = FINGER_ANGLES[name];
+      lm[i + 2] = at(a, 0.21);
+      lm[i + 3] = at(a, 0.25);
+    }
+    // Index bends forward; thumb reaches over to meet it.
+    const a = FINGER_ANGLES.index;
+    lm[7] = at(a - 0.15, 0.17);
+    lm[8] = at(a - 0.35, 0.15);
+    lm[3] = at(-0.75, 0.12);
+    lm[4] = { x: lm[8].x - 0.005, y: lm[8].y + 0.005, z: 0 };
+  }
   return { landmarks: lm, handedness };
 }

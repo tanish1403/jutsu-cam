@@ -1,7 +1,7 @@
 export type Pt = { x: number; y: number; z?: number }; // normalised 0..1 video coords
 export type HandInput = { landmarks: Pt[]; handedness: 'Left' | 'Right' };
-export type HandSign = 'none' | 'one' | 'two' | 'three' | 'fist' | 'open' | 'other';
-export type FrameSign = 'none' | 'one' | 'two' | 'three' | 'twoBoth' | 'fist' | 'open' | 'openBoth';
+export type HandSign = 'none' | 'one' | 'two' | 'three' | 'fist' | 'open' | 'rock' | 'call' | 'thumbUp' | 'ok' | 'other';
+export type FrameSign = 'none' | 'one' | 'two' | 'three' | 'twoBoth' | 'fist' | 'open' | 'rock' | 'call' | 'thumbUp' | 'ok';
 export type EyeMode = 'none' | 'ember' | 'storm';
 export type BodyMode = 'none' | 'invisible' | 'clones' | 'shadowFlame';
 export type ModeState = { eye: EyeMode; body: BodyMode };
