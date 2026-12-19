@@ -10,6 +10,7 @@ import crimsonFrag from '../shaders/crimson.frag.glsl?raw';
 import eclipseFrag from '../shaders/eclipse.frag.glsl?raw';
 import moonFrag from '../shaders/moon.frag.glsl?raw';
 import veinsFrag from '../shaders/veins.frag.glsl?raw';
+import eyeCommon from '../shaders/eyeCommon.glsl?raw';
 
 const CONTOUR_PTS = 16;
 const INTRO_MS = 600;
@@ -26,7 +27,7 @@ export function createEyes(stage: Stage) {
   const mat = (frag: string) =>
     new THREE.ShaderMaterial({
       vertexShader: vert,
-      fragmentShader: frag,
+      fragmentShader: eyeCommon + frag,
       uniforms,
       transparent: true,
       depthTest: false,
