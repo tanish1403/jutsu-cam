@@ -1,20 +1,19 @@
 import { expect, test } from 'vitest';
 import { substitutionPhase } from '../src/render/effects/substitutionPhase';
 
-test('first second shows the decoy with no offset', () => {
-  expect(substitutionPhase(0)).toEqual({ phase: 'decoy', offsetX: 0 });
-  expect(substitutionPhase(999).phase).toBe('decoy');
+test('until Swap is turned off, the decoy stays with no offset', () => {
+  expect(substitutionPhase(null)).toEqual({ phase: 'decoy', offsetX: 0 });
 });
 
-test('return phase starts a quarter screen away and eases back', () => {
-  expect(substitutionPhase(1000)).toEqual({ phase: 'return', offsetX: 0.25 });
-  const mid = substitutionPhase(1750);
-  expect(mid.phase).toBe('return');
-  expect(mid.offsetX).toBeGreaterThan(0);
-  expect(mid.offsetX).toBeLessThan(0.25);
+test('after turning off, the user slides back from a quarter screen away over 1.5 s', () => {
+  expect(substitutionPhase(0)).toEqual({ phase: 'return', offsetX: 0.25 });
+  const late = substitutionPhase(1499);
+  expect(late.phase).toBe('return');
+  expect(late.offsetX).toBeGreaterThan(0);
+  expect(late.offsetX).toBeLessThan(0.001);
 });
 
-test('done after 2.5 s', () => {
-  expect(substitutionPhase(2500)).toEqual({ phase: 'done', offsetX: 0 });
+test('done 1.5 s after turning off', () => {
+  expect(substitutionPhase(1500)).toEqual({ phase: 'done', offsetX: 0 });
   expect(substitutionPhase(5000).phase).toBe('done');
 });

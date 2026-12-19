@@ -7,7 +7,7 @@ import type { createSmoke } from './smoke';
 import { substitutionPhase } from './substitutionPhase';
 
 
-/** Substitution: poof, a wooden crate where the user stood, then the user slides back in from the side. */
+/** Swap: poof, and a wooden crate stands where the user was until Swap is turned off; then the user slides back in from the side. */
 export function createSubstitution(stage: Stage, smoke: ReturnType<typeof createSmoke>) {
   const mat = new THREE.MeshBasicMaterial({
     map: drawCrateTexture(),
@@ -23,6 +23,7 @@ export function createSubstitution(stage: Stage, smoke: ReturnType<typeof create
   const u = stage.composite.uniforms;
 
   let start = -1;
+  let endAt: number | null = null;
   let side: -1 | 1 = 1;
   let whooshed = false;
   let centre = { x: 0, y: 0 };
@@ -30,6 +31,7 @@ export function createSubstitution(stage: Stage, smoke: ReturnType<typeof create
 
   const reset = () => {
     start = -1;
+    endAt = null;
     decoy.visible = false;
     u.uHide.value = 0;
     u.uSubShow.value = 0;
@@ -38,8 +40,12 @@ export function createSubstitution(stage: Stage, smoke: ReturnType<typeof create
 
   return {
     active: () => start >= 0,
-    /** Stops a running substitution at once (e.g. when the camera changes). */
+    /** Stops Swap at once, with no slide back (camera change, or a one-shot taking over). */
     cancel: reset,
+    /** Turns Swap off: the user slides back in and the crate fades. */
+    end(tMs: number) {
+      if (start >= 0 && endAt === null) endAt = tMs;
+    },
     /** bbox: where the user is (from the mask); s: +1 to reappear to the right of where they stood, -1 to the left. */
     start(bbox: BBox, s: -1 | 1, tMs: number) {
       const a = stage.toScreen({ x: bbox.x, y: bbox.y });
@@ -53,14 +59,15 @@ export function createSubstitution(stage: Stage, smoke: ReturnType<typeof create
       decoy.position.set(centre.x, centre.y + h * 0.25, 0); // resting on the floor
       side = s;
       start = tMs;
+      endAt = null;
       whooshed = false;
       smoke.spawn(centre.x, centre.y, sizePx * 0.8);
       sfx.poof();
     },
     update(tMs: number) {
       if (start < 0) return;
-      const elapsed = tMs - start;
-      const { phase, offsetX } = substitutionPhase(elapsed);
+      const sinceEnd = endAt === null ? null : tMs - endAt;
+      const { phase, offsetX } = substitutionPhase(sinceEnd);
       if (phase === 'done') {
         reset();
         return;
@@ -71,7 +78,7 @@ export function createSubstitution(stage: Stage, smoke: ReturnType<typeof create
         smoke.spawn(centre.x + side * 0.25 * stage.size().w, centre.y, sizePx * 0.5);
       }
       decoy.visible = true;
-      mat.opacity = phase === 'decoy' ? 1 : Math.max(0, 1 - (elapsed - 1000) / 300);
+      mat.opacity = sinceEnd === null ? 1 : Math.max(0, 1 - sinceEnd / 300);
       u.uHide.value = 1;
       u.uSubShow.value = phase === 'return' ? 1 : 0;
       u.uSubShift.value = offsetX * side;
