@@ -6,11 +6,21 @@ import type { Stage } from '../stage';
 import vert from '../shaders/iris.vert.glsl?raw';
 import emberFrag from '../shaders/ember.frag.glsl?raw';
 import stormFrag from '../shaders/storm.frag.glsl?raw';
+import crimsonFrag from '../shaders/crimson.frag.glsl?raw';
+import eclipseFrag from '../shaders/eclipse.frag.glsl?raw';
+import moonFrag from '../shaders/moon.frag.glsl?raw';
+import veinsFrag from '../shaders/veins.frag.glsl?raw';
 
 const CONTOUR_PTS = 16;
 const INTRO_MS = 600;
 
-/** Iris overlays clipped by the eyelid outline (via the stencil buffer), so blinking hides them. */
+/** Size of the Moon Eyes vein patch relative to the iris diameter. */
+const VEINS_SCALE = 2.6;
+
+/**
+ * Iris overlays clipped by the eyelid outline (via the stencil buffer), so blinking hides them.
+ * Stages 1–4: Ember, Crimson Bloom, Eclipse, Storm. Moon Eyes add faint veins on the skin around each eye.
+ */
 export function createEyes(stage: Stage) {
   const uniforms = { uTime: { value: 0 }, uIntro: { value: 0 } };
   const mat = (frag: string) =>
@@ -27,7 +37,22 @@ export function createEyes(stage: Stage) {
       stencilFunc: THREE.EqualStencilFunc,
       stencilZPass: THREE.KeepStencilOp,
     });
-  const materials = { ember: mat(emberFrag), storm: mat(stormFrag) };
+  const materials: Record<Exclude<EyeMode, 'none'>, THREE.ShaderMaterial> = {
+    1: mat(emberFrag),
+    2: mat(crimsonFrag),
+    3: mat(eclipseFrag),
+    4: mat(stormFrag),
+    moon: mat(moonFrag),
+  };
+  const veinsMat = new THREE.ShaderMaterial({
+    vertexShader: vert,
+    fragmentShader: veinsFrag,
+    uniforms,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
 
   const lidMat = new THREE.MeshBasicMaterial({
     colorWrite: false,
@@ -50,17 +75,23 @@ export function createEyes(stage: Stage) {
     const lid = new THREE.Mesh(geo, lidMat);
     lid.renderOrder = 10;
     lid.frustumCulled = false;
-    const iris = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), materials.ember);
+    const iris = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), materials[1]);
     iris.renderOrder = 11;
-    stage.scene.add(lid, iris);
-    return { lid, iris };
+    const veins = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), veinsMat);
+    veins.renderOrder = 9;
+    stage.scene.add(lid, iris, veins);
+    return { lid, iris, veins };
   };
   const meshes = [makeEye(), makeEye()];
   const smoother = createSmoother(0.5);
   let currentMode: EyeMode = 'none';
   let introStart = 0;
 
-  const setVisible = (v: boolean) => meshes.forEach((m) => (m.lid.visible = m.iris.visible = v));
+  const setVisible = (v: boolean) =>
+    meshes.forEach((m) => {
+      m.lid.visible = m.iris.visible = v;
+      m.veins.visible = v && currentMode === 'moon';
+    });
   setVisible(false);
 
   return {
@@ -91,6 +122,8 @@ export function createEyes(stage: Stage) {
         const rPx = s[o + 2] * fitW * 1.05;
         m.iris.position.set(c.x, c.y, 0);
         m.iris.scale.set(rPx * 2, rPx * 2, 1);
+        m.veins.position.set(c.x, c.y, 0);
+        m.veins.scale.set(rPx * 2 * VEINS_SCALE, rPx * 2 * VEINS_SCALE, 1);
         const pos = m.lid.geometry.getAttribute('position') as THREE.BufferAttribute;
         let cx = 0;
         let cy = 0;
